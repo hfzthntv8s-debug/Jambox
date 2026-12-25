@@ -71,6 +71,28 @@ function paintBox(){
  if(b){const[r,i]=b.dataset.k.split(":");b.innerHTML=marketBtn(+i,r);b.querySelectorAll(".vbtn").forEach(x=>{x.style.padding="9px 10px";x.style.fontSize="13px"})}
  const l=document.getElementById("olist");if(l)l.innerHTML=offersHtml(l.dataset.id);
 }
+const paint=()=>{const el=document.getElementById("mres");if(el)el.innerHTML=results()};
+/* eigenes Profil veröffentlichen und alle Spieler laden (siehe market.sql) */
+async function loadPlayers(force){
+ if(!me||!CLOUD_URL)return;const P=S.prof;
+ const data={name:P.name,ac:P.ac,bn:P.bn,bio:P.bio,lvl:lvl(),show:(P.show||[]).filter(v=>v!=null).map(v=>{const x=typeof v=="string",a=A[x?+v.slice(1):v];return a?{t:a[0],a:a[4],r:x?"Exclusive":"Epic"}:null}).filter(Boolean)};
+ const j=JSON.stringify(data);if(!force&&j==pdata&&Date.now()-plast<60000)return;pdata=j;plast=Date.now();
+ try{players=await rpc("jb_players",{p_u:me.u,p_p:me.p,p_data:data});perr=""}catch(e){perr="Player search is not available yet."}
+ if(mf=="user")paint();
+}
+function profile(n){
+ const x=(players||[]).find(x=>x.name==n);if(!x)return toast(players?"No profile yet":perr||"Loading players...");const d=x.data,ac=/^#[0-9a-f]{3,8}$/i.test(d.ac)?d.ac:"#1ed760";
+ const friend=D0.friends.includes(n),req=D0.requests.includes(n);
+ sheet(`<div class="banner" style="background:${BN[+d.bn]||BN[0]}"></div><div class="av" style="background:${ac}">${esc2(n.charAt(0).toUpperCase())}</div><h2 style="margin:8px 4px 0">${esc2(d.name||n)}</h2><p style="color:var(--mu);margin:2px 4px">@${esc2(n)} · Level ${+d.lvl||1}</p><p>${esc2(d.bio||"")}</p><h3>Showcase</h3>${(d.show||[]).map(c=>row(esc2(c.t),esc2(c.a)+" · "+esc2(c.r),"")).join("")||empty("Nothing here yet.")}${friend?'<button class="btn" disabled>Friends</button>':`<button class="btn" data-f="${esc2(n)}">${req?"Accept request":"Add friend"}</button>`}`);
+}
+document.addEventListener("input",ev=>{if(ev.target.id=="mq"){mq=ev.target.value;paint()}});
+document.addEventListener("change",ev=>{if(ev.target.id=="mf2"){mf=ev.target.value;paint();if(mf=="user")loadPlayers(true)}});
+document.addEventListener("click",ev=>{const r=ev.target.closest("[data-pl]");if(r&&!ev.target.closest("button"))profile(r.dataset.pl)});
+/* Suchfeld behält den Fokus, wenn die Seite neu gezeichnet wird */
+const r0=render;render=function(...a){const e=document.activeElement,had=e&&e.id=="mq",pos=had?e.selectionStart:0;const out=r0.apply(this,a);if(had){const n=document.getElementById("mq");if(n){n.focus();n.setSelectionRange(pos,pos)}}return out};
+/* Freunde und Logout im Profil */
+const pt0=ptab;ptab=function(){const h=pt0(),d=D0;if(!me)return h;
+ return h+`<h3>Friends</h3>${d?d.friends.map(n=>`<div data-pl="${esc2(n)}">${row(esc2(n),"Friend · view profile","")}</div>`).join("")+d.requests.map(n=>`<div data-pl="${esc2(n)}">${row(esc2(n),"Wants to be your friend",qb(`data-f="${esc2(n)}"`,"Accept"))}</div>`).join(""):""}<button class="btn s" id="mnew">Add friend</button><button class="btn s" id="mout">Log out</button>`};
 mkAdd=function(){if(!CLOUD_URL)return add0()};
 function listForm(k){
  sheet(`<div class="qttl">List on market</div><p>${esc2(nm(k))}</p><select id="mt"><option value="">Everyone (marketplace)</option>${(D0?D0.friends:[]).map(n=>`<option>${esc2(n)}</option>`).join("")}</select><button class="btn" id="mof" data-k="${k}">List</button>`);

@@ -1,10 +1,34 @@
 (()=>{
 let me=null,D0=null,busy=false;try{me=JSON.parse(localStorage.getItem("mp_me"))}catch(e){}
-const api=async(act,a={})=>{const r=await fetch(CLOUD_URL+"/rest/v1/rpc/mp",{method:"POST",headers:{apikey:CLOUD_KEY,"Content-Type":"application/json"},body:JSON.stringify({u:me.u,p:me.p,act,a})});const j=await r.json();if(!r.ok)throw new Error(j.message);return j};
+/* Ohne Internet kein Spielen: Sperrbildschirm, solange der Server nicht erreichbar ist */
+let net=false;
+function setNet(ok){
+ net=ok;let el=document.getElementById("offl");
+ if(ok||!localStorage.getItem("mp_me"))return el?.remove(); // beim Einloggen zeigt das Login-Feld den Fehler
+ if(!el){el=document.createElement("div");el.id="offl";el.setAttribute("role","alertdialog");el.style.cssText="position:fixed;inset:0;z-index:99999;background:#150c26;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;touch-action:none";document.body.appendChild(el);document.activeElement?.blur()}
+ el.innerHTML='<h2 style="margin:0 0 8px">'+(navigator.onLine?"Connecting...":"No connection")+'</h2><p style="color:#9a9a9a">Jambox needs an internet connection.</p>';
+}
+const api=async(act,a={})=>{
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);let r,j;
+ try{r=await fetch(CLOUD_URL+"/rest/v1/rpc/mp",{method:"POST",signal:c.signal,headers:{apikey:CLOUD_KEY,"Content-Type":"application/json"},body:JSON.stringify({u:me.u,p:me.p,act,a})});j=await r.json()}
+ catch(e){setNet(false);throw new Error("No connection")}
+ finally{clearTimeout(t)}
+ if(r.status>=500){setNet(false);throw new Error("No connection")}
+ setNet(true);
+ if(!r.ok){if(/was renamed/.test(j.message)&&localStorage.getItem("mp_me"))logout();throw new Error(j.message)}
+ return j};
+const logout=()=>{CL=null;localStorage.removeItem("jb_cloud");localStorage.removeItem("mp_me");location.reload()};
+if(me&&CLOUD_URL){setNet(false);addEventListener("offline",()=>setNet(false));addEventListener("online",()=>sync())}
 const bag=r=>r=="x"?S.x:S.e, nm=k=>{const[r,i]=k.split(":");return (r=="x"?"Exclusive ":"Epic ")+(A[i]?A[i][0]+" – "+A[i][4]:"?")};
 const local=()=>["e","x"].flatMap(r=>Object.keys(bag(r)).filter(i=>bag(r)[i]).map(i=>r+":"+i));
 const drop=k=>{const[r,i]=k.split(":");delete bag(r)[i];const v=r=="x"?"x"+i:i;if(VS[v]){vidDel(v).catch(()=>{});delete VS[v]}if(r=="e")delete S.n[i]};
 
+/* Was anderen gehoert: Exclusives fallen nicht mehr, Epics bekommen die naechste freie Nummer */
+let TK=null;try{TK=JSON.parse(localStorage.getItem("jb_taken"))}catch(e){}
+function setTaken(t){if(!t)return;TK=t;window.jbTaken=new Set(t.x);try{localStorage.setItem("jb_taken",JSON.stringify(t))}catch(e){}}
+if(me)setTaken(TK);
+const next0=nextN;nextN=function(i){if(!me||!TK)return next0(i);const used=TK.e[i]||[];let n=1;while(used.includes(n))n++;return n};
+const give0=give;give=function(i,r){const ok=give0(i,r);if(ok&&me&&(r===true||r=="e"||r=="x"))setTimeout(sync,50);return ok}; // sofort beim Server anmelden
 async function sync(){if(!me||busy||!CLOUD_URL)return;busy=true;try{
  let d=await api("state");const known=new Set(S.on||[]);let changed=false;
  const srv=()=>new Map(d.cards.map(c=>[c.rar+":"+c.song,c]));
@@ -15,8 +39,8 @@ async function sync(){if(!me||busy||!CLOUD_URL)return;busy=true;try{
   if(res.taken){drop(k);S.coins+=RP[r];toast(nm(k)+" already belongs to someone, you get coins")}else d=res}
  for(const[k,c]of srv()){const[r,i]=k.split(":");if(!bag(r)[i]){bag(r)[i]=1;changed=true}if(r=="e"&&S.n[i]!=c.n){S.n[i]=c.n;changed=true}}
  const pay=(await api("collect")).pay;if(pay){S.coins+=pay;changed=true;toast("+"+pay+" coins")}
- S.on=[...srv().keys()];const nw=JSON.stringify(d)!=JSON.stringify(D0);D0=d;if(changed)save();if(changed||(nw&&(tab=="m"||tab=="p")))render();if(nw)paintBox();loadPlayers()
-}catch(e){toast(e.message)}busy=false}
+ S.on=[...srv().keys()];setTaken(d.owned);const nw=JSON.stringify(d)!=JSON.stringify(D0);D0=d;if(changed)save();if(changed||(nw&&(tab=="m"||tab=="p")))render();if(nw)paintBox();loadPlayers()
+}catch(e){if(net)toast(e.message)}busy=false}
 
 const esc2=t=>String(t).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const local0=mkPage, add0=mkAdd;
@@ -31,22 +55,23 @@ mkPage=function(){
  <div style="display:flex;gap:8px;margin-top:10px"><input id="mq" placeholder="Search..." autocomplete="off" value="${esc2(mq)}" style="flex:1;min-width:0;margin:0"><select id="mf2" aria-label="Filter" style="background:var(--card);color:#fff;border:0;border-radius:14px;padding:0 10px;font-size:15px">${[["song","Songs"],["artist","Artist"],["user","User"]].map(([v,t])=>`<option value="${v}" ${mf==v?"selected":""}>${t}</option>`).join("")}</select></div><div id="mres" style="margin-top:12px">${results()}</div>`;
 };
 let mq="",mf="song",players=null,perr="",plast=0,pdata="";
+const disp=u=>esc2((players||[]).find(x=>x.name==u)?.data.name||u);
 const empty=t=>`<p style="color:var(--mu)">${t}</p>`;
 function results(){
  const q=mq.trim().toLowerCase();
  if(mf=="user"){
   if(perr)return empty(esc2(perr));
   if(!players)return empty("Loading players...");
-  return players.filter(x=>(x.name+" "+(x.data.name||"")).toLowerCase().includes(q)).slice(0,50).map(x=>`<div class="qrow" data-pl="${esc2(x.name)}"><div style="flex:1;min-width:0"><b>${esc2(x.name)}</b><div style="font-size:13px">Level ${+x.data.lvl||1}</div></div></div>`).join("")||empty("No players found.")}
+  return players.filter(x=>(x.name+" "+(x.data.name||"")).toLowerCase().includes(q)).slice(0,50).map(x=>`<div class="qrow" data-pl="${esc2(x.name)}"><div style="flex:1;min-width:0"><b>${disp(x.name)}</b><div style="font-size:13px">@${esc2(x.name)} · Level ${+x.data.lvl||1}</div></div></div>`).join("")||empty("No players found.")}
  const list=D0.offers.filter(o=>(mkTab=="all"||o.by==me.u)&&(!q||String((A[o.song]||[])[mf=="song"?0:4]||"").toLowerCase().includes(q)));
- if(mkTab=="me")return list.map(o=>`<div style="margin-bottom:18px">${row(title(o),o.dest?"Only for "+esc2(o.dest):"On the market",qb(`data-unlist="${o.id}"`,"Remove"))}${bidList(o)}</div>`).join("")||empty(q?"No songs found.":"No songs listed yet. Open a card in your collection to list it.");
+ if(mkTab=="me")return list.map(o=>`<div style="margin-bottom:18px">${row(title(o),o.dest?"Only for "+disp(o.dest):"On the market",qb(`data-unlist="${o.id}"`,"Remove"))}${bidList(o)}</div>`).join("")||empty(q?"No songs found.":"No songs listed yet. Open a card in your collection to list it.");
  return list.map(o=>{const mine=o.by==me.u,b=!mine&&o.bids[0];
-  return row(title(o),`from ${esc2(o.by)}${o.dest?" to "+esc2(o.dest):""}${b?"<br>Your offer: "+bidText(b):""}`,
+  return row(title(o),`from ${disp(o.by)}${o.dest?" to "+disp(o.dest):""}${b?"<br>Your offer: "+bidText(b):""}`,
    mine?qb(`data-unlist="${o.id}"`,"Remove"):b?qb(`data-unbid="${b.id}"`,"Withdraw"):qb(`data-bid="${o.id}"`,"Offer"))}).join("")||empty(q?"No songs found.":"Nothing on the market yet.");
 }
 const title=o=>esc2(nm(o.rar+":"+o.song))+(o.rar=="e"?" #"+o.n:"");
 const bidText=b=>[b.coins?"🪙 "+b.coins:"",b.want?esc2(nm(b.want)):""].filter(Boolean).join(" + ");
-const bidList=o=>o.bids.map(b=>row(esc2(b.by),bidText(b),qb(`data-take="${b.id}"`,"Accept")+qb(`data-decline="${b.id}"`,"Decline"))).join("")||empty("No offers on this song yet.");
+const bidList=o=>o.bids.map(b=>row(disp(b.by),bidText(b),qb(`data-take="${b.id}"`,"Accept")+qb(`data-decline="${b.id}"`,"Decline"))).join("")||empty("No offers on this song yet.");
 /* Karte in der Collection: auf den Markt stellen, Angebote sehen */
 function marketBtn(i,r){
  const o=D0&&D0.offers.find(o=>o.by==me.u&&o.rar==r&&o.song==i);
@@ -76,9 +101,11 @@ const paint=()=>{const el=document.getElementById("mres");if(el)el.innerHTML=res
 async function loadPlayers(force){
  if(!me||!CLOUD_URL)return;const P=S.prof;
  const data={name:P.name,ac:P.ac,bn:P.bn,bio:P.bio,lvl:lvl(),show:(P.show||[]).filter(v=>v!=null).map(v=>{const x=typeof v=="string",a=A[x?+v.slice(1):v];return a?{t:a[0],a:a[4],r:x?"Exclusive":"Epic"}:null}).filter(Boolean)};
- const j=JSON.stringify(data);if(!force&&j==pdata&&Date.now()-plast<60000)return;pdata=j;plast=Date.now();
+ const j=JSON.stringify(data);if(!force&&j==pdata&&Date.now()-plast<20000)return;pdata=j;plast=Date.now();
+ const names=()=>JSON.stringify((players||[]).map(x=>[x.name,x.data.name])),before=names();
  try{players=await rpc("jb_players",{p_u:me.u,p_p:me.p,p_data:data});perr=""}catch(e){perr="Player search is not available yet."}
  if(mf=="user")paint();
+ if(names()!=before){if(tab=="m"||tab=="p")render();paintBox()} // neue Namen sofort zeigen
 }
 function profile(n){
  const x=(players||[]).find(x=>x.name==n);if(!x)return toast(players?"No profile yet":perr||"Loading players...");const d=x.data,ac=/^#[0-9a-f]{3,8}$/i.test(d.ac)?d.ac:"#1ed760";
@@ -92,22 +119,40 @@ document.addEventListener("click",ev=>{const r=ev.target.closest("[data-pl]");if
 const r0=render;render=function(...a){const e=document.activeElement,had=e&&e.id=="mq",pos=had?e.selectionStart:0;const out=r0.apply(this,a);if(had){const n=document.getElementById("mq");if(n){n.focus();n.setSelectionRange(pos,pos)}}return out};
 /* Freunde und Logout im Profil */
 const pt0=ptab;ptab=function(){const h=pt0(),d=D0;if(!me)return h;
- return h+`<h3>Friends</h3>${d?d.friends.map(n=>`<div data-pl="${esc2(n)}">${row(esc2(n),"Friend · view profile","")}</div>`).join("")+d.requests.map(n=>`<div data-pl="${esc2(n)}">${row(esc2(n),"Wants to be your friend",qb(`data-f="${esc2(n)}"`,"Accept"))}</div>`).join(""):""}<button class="btn s" id="mnew">Add friend</button><button class="btn s" id="mout">Log out</button>`};
+ return h+`<h3>Friends</h3>${d?d.friends.map(n=>`<div data-pl="${esc2(n)}">${row(disp(n),"Friend · view profile","")}</div>`).join("")+d.requests.map(n=>`<div data-pl="${esc2(n)}">${row(disp(n),"Wants to be your friend",qb(`data-f="${esc2(n)}"`,"Accept"))}</div>`).join(""):""}<button class="btn s" id="mnew">Add friend</button><button class="btn s" id="mren">Change username</button><button class="btn s" id="mout">Log out</button>`};
 mkAdd=function(){if(!CLOUD_URL)return add0()};
 function listForm(k){
- sheet(`<div class="qttl">List on market</div><p>${esc2(nm(k))}</p><select id="mt"><option value="">Everyone (marketplace)</option>${(D0?D0.friends:[]).map(n=>`<option>${esc2(n)}</option>`).join("")}</select><button class="btn" id="mof" data-k="${k}">List</button>`);
+ sheet(`<div class="qttl">List on market</div><p>${esc2(nm(k))}</p><select id="mt"><option value="">Everyone (marketplace)</option>${(D0?D0.friends:[]).map(n=>`<option value="${esc2(n)}">${disp(n)}</option>`).join("")}</select><button class="btn" id="mof" data-k="${k}">List</button>`);
 }
 function bidForm(id){
  const o=D0.offers.find(o=>o.id==id);if(!o)return;
  const mine=local().filter(k=>(S.on||[]).includes(k));
- sheet(`<div class="qttl">Make an offer</div><p>${title(o)} from ${esc2(o.by)}</p><input id="bc" type="number" inputmode="numeric" min="0" placeholder="Coins"><select id="bw"><option value="">No song</option>${mine.map(k=>`<option value="${k}">${esc2(nm(k))}</option>`).join("")}</select><button class="btn" id="mbid" data-id="${o.id}">Send offer</button>`);
+ sheet(`<div class="qttl">Make an offer</div><p>${title(o)} from ${disp(o.by)}</p><input id="bc" type="number" inputmode="numeric" min="0" placeholder="Coins"><select id="bw"><option value="">No song</option>${mine.map(k=>`<option value="${k}">${esc2(nm(k))}</option>`).join("")}</select><button class="btn" id="mbid" data-id="${o.id}">Send offer</button>`);
+}
+async function rename(nn){
+ if(acting)return;acting=true;
+ try{
+  await clPush(); // letzter Spielstand unter dem alten Namen
+  while(busy||clBusy)await new Promise(r=>setTimeout(r,100));
+  busy=clBusy=true; // waehrend der Umbenennung nichts mehr senden
+  const res=await api("rename",{name:nn});
+  if(!res.renamed)throw new Error("Not available yet");
+  if(S.prof.name==me.u)S.prof.name=res.renamed;
+  S.prof.uname=res.renamed;save();
+  if(CL&&CL.u==me.u){CL.u=res.renamed;clKeep()}
+  me.u=res.renamed;
+  for(const k of["mp_last","jb_user"])localStorage.setItem(k,me.u);
+  localStorage.setItem("mp_me",JSON.stringify(me));location.reload();
+ }catch(e){busy=clBusy=false;acting=false;toast(e.message)}
 }
 const val=id=>document.getElementById(id).value.trim();
 const fresh=async()=>{while(busy)await new Promise(r=>setTimeout(r,100));await sync()};
 let acting=false; // Doppeltipp verhindern
 const run=async(f)=>{if(acting)return;acting=true;try{await f();await fresh();document.querySelector(".sheet")?.remove();render()}catch(e){toast(e.message);fresh()}acting=false};
 document.addEventListener("click",ev=>{const t=ev.target;
- if(t.id=="mout"){clPush().finally(()=>{CL=null;localStorage.removeItem("jb_cloud");localStorage.removeItem("mp_me");location.reload()})}
+ if(t.id=="mout"){clPush().finally(logout)}
+ else if(t.id=="mren")sheet(`<div class="qttl">Change username</div><p style="color:var(--mu)">You log in with this name. Your password stays the same.</p><input id="nu" maxlength="20" autocapitalize="none" autocorrect="off" placeholder="New username" value="${esc2(me.u)}"><button class="btn" id="mrok">Save</button>`);
+ else if(t.id=="mrok")rename(val("nu").toLowerCase());
  else if(t.id=="mnew")sheet(`<div class="qttl">Add friend</div><input id="mf" placeholder="Friend's name"><button class="btn" id="madd">Send request</button>`);
  else if(t.id=="madd"||t.dataset.f)run(()=>api("friend",{name:t.dataset.f||val("mf").toLowerCase()}));
  else if(t.dataset.list)listForm(t.dataset.list);
@@ -148,6 +193,6 @@ async function login(){
 }
 if(me)gate?.remove();
 else if(gate){document.getElementById("gb").onclick=login;document.getElementById("gp").onkeydown=e=>{if(e.key=="Enter")login()}}
-pull().catch(e=>toast(e.message)).finally(()=>{sync();setInterval(sync,5000)});
+pull().catch(e=>{if(net)toast(e.message)}).finally(()=>{sync();setInterval(sync,5000)});
 setInterval(()=>{if(!CL||CL.conflict)pull().catch(()=>{})},10000);
 })();

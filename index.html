@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="app-version" content="5"><title>Jambox</title>
+<meta name="app-version" content="6"><title>Jambox</title>
 <meta name="claude:search" content="Jambox is a music card collecting game. Open genre boxes and collect artists as Base or Epic cards, merge songs in quests, and customize a profile with banner, bio and showcase. Dark design with green accents, similar to a music collecting app.">
 <meta name="theme-color" content="#150c26">
 <meta name="description" content="Jambox - a music card collecting game">
@@ -475,7 +475,7 @@ html.nos body{padding-bottom:0}
 <div class="top"><div class="logo" onclick="adminTap()">JAM<b>BOX</b></div><div style="display:flex;gap:6px"><div class="pill" id="stars" onclick="shopOpen()" style="cursor:pointer">⭐ 0</div><div class="pill" id="coins"></div><div class="pill" id="lvl"></div></div></div>
 <div class="wrap" id="main"></div>
 <nav id="nav"></nav>
-<script src="songs-extra.js?v=5"></script>
+<script src="songs-extra.js?v=6"></script>
 <script>
 const A0=[["Luna Vex","Pop","🌙","#6a3de8"],["Nova Rae","Pop","✨","#e83d8c"],["Kiro","Hip Hop","🎤","#d98a1c"],["DJ Pixel","Electro","🎧","#1c9bd9"],["Mara Bell","Soul","🔔","#b8326a"],["Echo Drift","Indie","🌊","#1c8c7a"],["Sunny Kay","Pop","☀️","#d9b41c"],["Vela","R&B","🪐","#5a3de8"],["Neon Harbor","Synthwave","🌃","#3d5ae8"],["Tia Moon","Folk","🌿","#3a9c3a"],["Rook","Rock","🎸","#9c3a3a"],["Aya Sol","Jazz","🎷","#8c5a1c"],["Bex","Hip Hop","🔥","#c2561c"],["Volt","Electro","⚡","#1cd9c2"],["Ivy Lane","Indie","🍃","#4a8c5a"],["Sol Marek","Soul","🕯️","#a83a5a"],["Cass","Rock","🤘","#6a6a6a"],["Dex","R&B","💫","#4a3a9c"],["Fern","Folk","🍂","#9c6a2a"],["Blue Quill","Jazz","🎺","#2a5a9c"],["Chrome","Synthwave","🕶️","#9c2a9c"]];
 const L0={Pop:"Taylor Swift|Ariana Grande|Billie Eilish|Dua Lipa|Olivia Rodrigo|Sabrina Carpenter|Ed Sheeran|Harry Styles|Lady Gaga|Justin Bieber","Hip Hop":"Drake|Kendrick Lamar|Travis Scott|Eminem|J. Cole|Tyler, the Creator|Post Malone|Future|21 Savage|Nicki Minaj",Electro:"Calvin Harris|David Guetta|Martin Garrix|Avicii|Marshmello|The Chainsmokers|Daft Punk|Skrillex|Tiësto|Zedd",Soul:"Aretha Franklin|Stevie Wonder|Marvin Gaye|Amy Winehouse|Al Green|Otis Redding|Sam Cooke|Leon Bridges|Lauryn Hill|Alicia Keys",Indie:"Arctic Monkeys|Tame Impala|The Strokes|Mac DeMarco|Phoebe Bridgers|Mitski|Vampire Weekend|Florence + The Machine|Lana Del Rey|Arcade Fire","R&B":"The Weeknd|SZA|Frank Ocean|Beyoncé|Rihanna|Usher|Chris Brown|Summer Walker|Daniel Caesar|H.E.R.",Rock:"Queen|Nirvana|Foo Fighters|Metallica|Led Zeppelin|AC/DC|Linkin Park|Imagine Dragons|Red Hot Chili Peppers|Green Day",Jazz:"Miles Davis|John Coltrane|Louis Armstrong|Ella Fitzgerald|Billie Holiday|Duke Ellington|Nina Simone|Dave Brubeck|Chet Baker|Herbie Hancock"};
@@ -832,9 +832,9 @@ function popAt(id,txt,col){const h=document.getElementById(id);if(!h)return;cons
 function setCoins(){const v=Math.floor(S.coins),p=window.__pc,sv=S.st||0,sp=window.__ps;$("coins").innerHTML=tc(T_+" "+v);const se=$("stars");if(se)se.textContent="\u2B50 "+sv;if(p!=null&&v>p)popAt("coins","+"+fmtN(v-p),"#1ed760");if(sp!=null&&sv>sp)popAt("stars","+"+(sv-sp),"#ffd23f");window.__pc=v;window.__ps=sv}
 function openBox(g){if(fr(g))return;if(!idsOf(g).length)return toast("No songs in this box yet");const k=g||"mix";if(fr(k)==0)S.free[k]=Date.now();else{if(S.coins<50)return toast("Not enough coins");S.coins-=50}S.coins+=50;S.xp+=15;if(Math.random()<.10)S.st=(S.st||0)+1;const ids=idsOf(g),xi=xRoll(ids,1/5000),r=xi!=null?"x":vFix(ids,noDup(ids,roll())),cand=vPool(ids,r),pool=cand.filter(i=>!RM(r)[i]),i=xi!=null?xi:(pool.length?pool:cand)[Math.floor(Math.random()*(pool.length||cand.length))],ok=give(i,r);save();render();sheet(cardHtml(i,r)+(ok?"":"<p>Duplicate! Sold for \u{1FA99} "+RP[r]+".</p>"),false,true,r=="e"||r=="x"?true:r=="t"?"t":false)}
 function backTo(fn){const s=document.querySelector(".sheet"),b=s.querySelector(":scope>div>.btn.s:last-child");s.onclick=null;b.removeAttribute("onclick");b.onclick=ev=>{ev.stopPropagation();fn()}}
-/* the cover is fetched before the card appears (waits at most 1.2s), so nothing pops in afterwards */
+/* the cover is fetched before the card appears (waits at most 0.25s; a slower cover appears on the card afterwards) */
 let shinyBusy=false;
-function coverReady(i){const load=fetchCover(i).then(u=>new Promise(res=>{if(!u||u=="none")return res(null);const url=sizeUrl(u,600),im=new Image();im.onload=()=>(im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>res(url));im.onerror=()=>res(null);im.src=url})).catch(()=>null);return Promise.race([load,new Promise(res=>setTimeout(()=>res(null),1200))])}
+function coverReady(i){const load=fetchCover(i).then(u=>new Promise(res=>{if(!u||u=="none")return res(null);const url=sizeUrl(u,600),im=new Image();im.onload=()=>(im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>res(url));im.onerror=()=>res(null);im.src=url})).catch(()=>null);return Promise.race([load,new Promise(res=>setTimeout(()=>res(null),250))])}
 function shinyShow(i,r,ok,back){save();shinyBusy=true;coverReady(i).then(url=>{shinyBusy=false;render();sheet(cardHtml(i,r)+(ok?"":"<p>Duplicate! Sold for \u{1FA99} "+RP[r]+".</p>"),false,true,r=="e"||r=="x"?true:"t");const el=url&&document.querySelector(".sheet .card .cov");if(el){el.dataset.d="1";el.removeAttribute("data-ld");el.style.background="url("+url+") center/cover";const sp=el.querySelector("span");if(sp)sp.style.display="none";el.closest(".card").classList.add("hc")}if(back)backTo(back)})}
 function rsGo(){if(shinyBusy)return;if((S.st||0)<25)return toast("Not enough stars");if(allT(A.map((_,i)=>i).filter(i=>!XFI.has(i))))return toast("You have all Shinys");S.st-=25;let r=Math.random()<.05?"e":"t";if(allE(A.map((_,i)=>i).filter(i=>!XFI.has(i))))r="t";const by=aMap(),names=[...by.keys()],free=names.filter(n=>by.get(n).some(i=>!RM(r)[i])),n=(free.length?free:names)[Math.floor(Math.random()*(free.length||names.length))],ids=by.get(n),pool=ids.filter(i=>!RM(r)[i]),i=(pool.length?pool:ids)[Math.floor(Math.random()*(pool.length||ids.length))],xi=xRoll(ids,.025),rr=xi!=null?"x":r,j=xi!=null?xi:i,ok=give(j,rr);shinyShow(j,rr,ok,shopOpen)}
 let AS={q:"",sel:null};
@@ -1067,7 +1067,7 @@ function mkPut(i,r,sale){const price=Math.floor(+document.getElementById("mkp").
 const mkRender0=render;render=function(...a){const x=mkRender0.apply(this,a),n=document.getElementById("nav");n.children[1].insertAdjacentHTML("beforebegin",`<button class="${tab=="m"?"on":""}" onclick="tab='m';render()"><span><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" style="vertical-align:middle"><path d="M4 10v10h16V10M3 9l2-5h14l2 5c0 3-4.500 3-4.500 0 0 3-4.500 3-4.500 0 0 3-4.500 3-4.500 0 0 3-4.500 3-4.500 0zM10 20v-5h4v5"/></svg></span>Trade</button>`);if(tab=="m")document.getElementById("main").innerHTML=mkPage();return x};
 render();
 </script>
-<script src="online.js?v=5"></script>
+<script src="online.js?v=6"></script>
 <script>
 /* ---- Update-Pop-up: bei jedem Update die Zahl in <meta name="app-version"> und bei ?v= erhöhen ---- */
 (()=>{const cur=+document.querySelector('meta[name="app-version"]').content;let busy=false;

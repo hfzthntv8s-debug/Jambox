@@ -15,7 +15,7 @@ async function sync(){if(!me||busy||!CLOUD_URL)return;busy=true;try{
   if(res.taken){drop(k);S.coins+=RP[r];toast(nm(k)+" already belongs to someone, you get coins")}else d=res}
  for(const[k,c]of srv()){const[r,i]=k.split(":");if(!bag(r)[i]){bag(r)[i]=1;changed=true}if(r=="e"&&S.n[i]!=c.n){S.n[i]=c.n;changed=true}}
  const pay=(await api("collect")).pay;if(pay){S.coins+=pay;changed=true;toast("Sold: +"+pay)}
- S.on=[...srv().keys()];const nw=JSON.stringify(d)!=JSON.stringify(D0);D0=d;if(changed)save();if(changed||(nw&&tab=="m"))render()
+ S.on=[...srv().keys()];const nw=JSON.stringify(d)!=JSON.stringify(D0);D0=d;if(changed)save();if(changed||(nw&&(tab=="m"||tab=="p")))render();loadPlayers()
 }catch(e){toast(e.message)}busy=false}
 
 const esc2=t=>String(t).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -27,14 +27,44 @@ mkPage=function(){
  const head=`<h2 style="margin:4px 0 12px;text-align:center">Trade</h2>`;
  if(!me)return head;
  const d=D0;if(!d)return head+"<p>Loading...</p>";
- const offers=d.offers.filter(o=>mkTab=="all"||o.by==me.u).map(o=>row(esc2(nm(o.rar+":"+o.song))+(o.rar=="e"?" #"+o.n:""),
-  `from ${esc2(o.by)}${o.dest?" to "+esc2(o.dest):""} · ${o.price?"🪙 "+o.price:""}${o.want?" wants "+esc2(nm(o.want)):""}${!o.price&&!o.want?"Gift":""}`,
-  qb(`data-o="${o.id}"`,o.by==me.u?"Remove":o.want?"Trade":"Buy"))).join("")||'<p style="color:var(--mu)">No offers yet.</p>';
  return head+`<div class="chips"><button class="chip ${mkTab=="all"?"on":""}" onclick="mkTab='all';render()">Marketplace</button><button class="chip ${mkTab=="me"?"on":""}" onclick="mkTab='me';render()">My offers</button></div>
- <button class="btn" onclick="mkAdd()">List a song</button>${offers}
- <h3>Friends</h3>${d.friends.map(n=>row(esc2(n),"Friend","")).join("")}${d.requests.map(n=>row(esc2(n),"Wants to be your friend",qb(`data-f="${esc2(n)}"`,"Accept"))).join("")}
- <button class="btn s" id="mnew">Add friend</button><button class="btn s" id="mout">Log out</button>`;
+ <div style="display:flex;gap:8px;margin-top:10px"><input id="mq" placeholder="Search..." autocomplete="off" value="${esc2(mq)}" style="flex:1;min-width:0;margin:0"><select id="mf2" aria-label="Filter" style="background:var(--card);color:#fff;border:0;border-radius:14px;padding:0 10px;font-size:15px">${[["song","Songs"],["artist","Artist"],["user","User"]].map(([v,t])=>`<option value="${v}" ${mf==v?"selected":""}>${t}</option>`).join("")}</select></div>
+ <button class="btn" onclick="mkAdd()">List a song</button><div id="mres" style="margin-top:12px">${results()}</div>`;
 };
+let mq="",mf="song",players=null,perr="",plast=0,pdata="";
+const empty=t=>`<p style="color:var(--mu)">${t}</p>`;
+function results(){
+ const q=mq.trim().toLowerCase();
+ if(mf=="user"){
+  if(perr)return empty(esc2(perr));
+  if(!players)return empty("Loading players...");
+  return players.filter(x=>(x.name+" "+(x.data.name||"")).toLowerCase().includes(q)).slice(0,50).map(x=>`<div class="qrow" data-pl="${esc2(x.name)}"><div style="flex:1;min-width:0"><b>${esc2(x.name)}</b><div style="font-size:13px">Level ${+x.data.lvl||1}</div></div></div>`).join("")||empty("No players found.")}
+ return D0.offers.filter(o=>(mkTab=="all"||o.by==me.u)&&(!q||String((A[o.song]||[])[mf=="song"?0:4]||"").toLowerCase().includes(q))).map(o=>row(esc2(nm(o.rar+":"+o.song))+(o.rar=="e"?" #"+o.n:""),
+  `from ${esc2(o.by)}${o.dest?" to "+esc2(o.dest):""} · ${o.price?"🪙 "+o.price:""}${o.want?" wants "+esc2(nm(o.want)):""}${!o.price&&!o.want?"Gift":""}`,
+  qb(`data-o="${o.id}"`,o.by==me.u?"Remove":o.want?"Trade":"Buy"))).join("")||empty(q?"No offers found.":"No offers yet.");
+}
+const paint=()=>{const el=document.getElementById("mres");if(el)el.innerHTML=results()};
+/* eigenes Profil veröffentlichen und alle Spieler laden (siehe market.sql) */
+async function loadPlayers(force){
+ if(!me||!CLOUD_URL)return;const P=S.prof;
+ const data={name:P.name,ac:P.ac,bn:P.bn,bio:P.bio,lvl:lvl(),show:(P.show||[]).filter(v=>v!=null).map(v=>{const x=typeof v=="string",a=A[x?+v.slice(1):v];return a?{t:a[0],a:a[4],r:x?"Exclusive":"Epic"}:null}).filter(Boolean)};
+ const j=JSON.stringify(data);if(!force&&j==pdata&&Date.now()-plast<60000)return;pdata=j;plast=Date.now();
+ try{players=await rpc("jb_players",{p_u:me.u,p_p:me.p,p_data:data});perr=""}catch(e){perr="Player search is not available yet."}
+ if(mf=="user")paint();
+}
+function profile(n){
+ const x=(players||[]).find(x=>x.name==n);if(!x)return;const d=x.data,ac=/^#[0-9a-f]{3,8}$/i.test(d.ac)?d.ac:"#1ed760";
+ const friend=D0.friends.includes(n),req=D0.requests.includes(n);
+ sheet(`<div class="banner" style="background:${BN[+d.bn]||BN[0]}"></div><div class="av" style="background:${ac}">${esc2(n.charAt(0).toUpperCase())}</div><h2 style="margin:8px 4px 0">${esc2(d.name||n)}</h2><p style="color:var(--mu);margin:2px 4px">@${esc2(n)} · Level ${+d.lvl||1}</p><p>${esc2(d.bio||"")}</p><h3>Showcase</h3>${(d.show||[]).map(c=>row(esc2(c.t),esc2(c.a)+" · "+esc2(c.r),"")).join("")||empty("Nothing here yet.")}${friend?'<button class="btn" disabled>Friends</button>':`<button class="btn" data-f="${esc2(n)}">${req?"Accept request":"Add friend"}</button>`}`);
+}
+document.addEventListener("input",ev=>{if(ev.target.id=="mq"){mq=ev.target.value;paint()}});
+document.addEventListener("change",ev=>{if(ev.target.id=="mf2"){mf=ev.target.value;paint();if(mf=="user")loadPlayers(true)}});
+document.addEventListener("click",ev=>{const r=ev.target.closest("[data-pl]");if(r)profile(r.dataset.pl)});
+/* Suchfeld behält den Fokus, wenn die Seite neu gezeichnet wird */
+const r0=render;render=function(...a){const e=document.activeElement,had=e&&e.id=="mq",pos=had?e.selectionStart:0;const out=r0.apply(this,a);if(had){const n=document.getElementById("mq");if(n){n.focus();n.setSelectionRange(pos,pos)}}return out};
+/* Freunde und Logout im Profil */
+const pt0=ptab;ptab=function(){const h=pt0(),d=D0;if(!me)return h;
+ return h+`<h3>Friends</h3>${d?d.friends.map(n=>row(esc2(n),"Friend","")).join("")+d.requests.map(n=>row(esc2(n),"Wants to be your friend",qb(`data-f="${esc2(n)}"`,"Accept"))).join(""):""}<button class="btn s" id="mnew">Add friend</button><button class="btn s" id="mout">Log out</button>`};
 mkAdd=function(){
  if(!CLOUD_URL)return add0();
  const mine=local().filter(k=>(S.on||[]).includes(k));

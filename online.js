@@ -3,7 +3,7 @@ let me=null,D0=null,busy=false;try{me=JSON.parse(localStorage.getItem("mp_me"))}
 const api=async(act,a={})=>{const r=await fetch(CLOUD_URL+"/rest/v1/rpc/mp",{method:"POST",headers:{apikey:CLOUD_KEY,"Content-Type":"application/json"},body:JSON.stringify({u:me.u,p:me.p,act,a})});const j=await r.json();if(!r.ok)throw new Error(j.message);return j};
 const bag=r=>r=="x"?S.x:S.e, nm=k=>{const[r,i]=k.split(":");return (r=="x"?"Exclusive ":"Epic ")+(A[i]?A[i][0]+" – "+A[i][4]:"?")};
 const local=()=>["e","x"].flatMap(r=>Object.keys(bag(r)).filter(i=>bag(r)[i]).map(i=>r+":"+i));
-const drop=k=>{const[r,i]=k.split(":");delete bag(r)[i];if(r=="e")delete S.n[i]};
+const drop=k=>{const[r,i]=k.split(":");delete bag(r)[i];const v=r=="x"?"x"+i:i;if(VS[v]){vidDel(v).catch(()=>{});delete VS[v]}if(r=="e")delete S.n[i]};
 
 async function sync(){if(!me||busy||!CLOUD_URL)return;busy=true;try{
  let d=await api("state");const known=new Set(S.on||[]);let changed=false;
@@ -48,42 +48,29 @@ const title=o=>esc2(nm(o.rar+":"+o.song))+(o.rar=="e"?" #"+o.n:"");
 const bidText=b=>[b.coins?"🪙 "+b.coins:"",b.want?esc2(nm(b.want)):""].filter(Boolean).join(" + ");
 const bidList=o=>o.bids.map(b=>row(esc2(b.by),bidText(b),qb(`data-take="${b.id}"`,"Accept")+qb(`data-decline="${b.id}"`,"Decline"))).join("")||empty("No offers on this song yet.");
 /* Karte in der Collection: auf den Markt stellen, Angebote sehen */
-function marketBox(i,r){
+function marketBtn(i,r){
  const o=D0&&D0.offers.find(o=>o.by==me.u&&o.rar==r&&o.song==i);
- if(o)return `<div style="max-height:24vh;overflow:auto;text-align:left"><h3 style="margin:4px 0 8px">My offers</h3>${bidList(o)}</div><button class="btn s" data-unlist="${o.id}">Remove from market</button>`;
- return `<button class="btn s" data-list="${r}:${i}">List on market</button>`;
+ return o?`<button class="btn s vbtn" data-offers="${o.id}">My offers${o.bids.length?" ("+o.bids.length+")":""}</button>`:`<button class="btn s vbtn" data-list="${r}:${i}">List on market</button>`;
 }
-document.head.insertAdjacentHTML("beforeend","<style>.sheet.fs>div:has(#mbox){overflow:auto}.sheet.fs>div:has(#mbox)>*{flex-shrink:0}.sheet.fs>div:has(#mbox) .card{flex:none;width:auto;height:38vh;aspect-ratio:3/4}</style>");
+function offersHtml(id){
+ const o=D0.offers.find(o=>o.id==id);
+ if(!o)return empty("This song is no longer listed.");
+ return `<p>${title(o)}</p>${bidList(o)}<button class="btn s" data-unlist="${o.id}">Remove from market</button>`;
+}
 const det0=detail;detail=function(i,r){
  if(!r)r=S.x[i]?"x":S.e[i]?"e":S.v&&S.v[i]?"v":S.t[i]?"t":"b";
  det0(i,r);
  if(!me||!CLOUD_URL||(r!="e"&&r!="x")||!bag(r)[i])return;
- document.getElementById("qsb")?.insertAdjacentHTML("beforebegin",`<div id="mbox" data-k="${r}:${i}">${marketBox(i,r)}</div>`);
+ const row=document.getElementById("vrow");if(!row)return;
+ row.insertAdjacentHTML("beforeend",`<span id="mbtn" data-k="${r}:${i}" style="display:contents">${marketBtn(i,r)}</span>`);
+ row.querySelectorAll(".vbtn").forEach(b=>{b.style.padding="9px 10px";b.style.fontSize="13px"});
 };
-/* offene Karte aktuell halten, wenn neue Angebote kommen */
-function paintBox(){const el=document.getElementById("mbox");if(!el)return;const[r,i]=el.dataset.k.split(":"),h=marketBox(+i,r);if(el.dataset.h!=h){el.dataset.h=h;el.innerHTML=h}}
-const paint=()=>{const el=document.getElementById("mres");if(el)el.innerHTML=results()};
-/* eigenes Profil veröffentlichen und alle Spieler laden (siehe market.sql) */
-async function loadPlayers(force){
- if(!me||!CLOUD_URL)return;const P=S.prof;
- const data={name:P.name,ac:P.ac,bn:P.bn,bio:P.bio,lvl:lvl(),show:(P.show||[]).filter(v=>v!=null).map(v=>{const x=typeof v=="string",a=A[x?+v.slice(1):v];return a?{t:a[0],a:a[4],r:x?"Exclusive":"Epic"}:null}).filter(Boolean)};
- const j=JSON.stringify(data);if(!force&&j==pdata&&Date.now()-plast<60000)return;pdata=j;plast=Date.now();
- try{players=await rpc("jb_players",{p_u:me.u,p_p:me.p,p_data:data});perr=""}catch(e){perr="Player search is not available yet."}
- if(mf=="user")paint();
+/* offene Ansicht aktuell halten, wenn neue Angebote kommen */
+function paintBox(){
+ const b=document.getElementById("mbtn");
+ if(b){const[r,i]=b.dataset.k.split(":");b.innerHTML=marketBtn(+i,r);b.querySelectorAll(".vbtn").forEach(x=>{x.style.padding="9px 10px";x.style.fontSize="13px"})}
+ const l=document.getElementById("olist");if(l)l.innerHTML=offersHtml(l.dataset.id);
 }
-function profile(n){
- const x=(players||[]).find(x=>x.name==n);if(!x)return toast(players?"No profile yet":perr||"Loading players...");const d=x.data,ac=/^#[0-9a-f]{3,8}$/i.test(d.ac)?d.ac:"#1ed760";
- const friend=D0.friends.includes(n),req=D0.requests.includes(n);
- sheet(`<div class="banner" style="background:${BN[+d.bn]||BN[0]}"></div><div class="av" style="background:${ac}">${esc2(n.charAt(0).toUpperCase())}</div><h2 style="margin:8px 4px 0">${esc2(d.name||n)}</h2><p style="color:var(--mu);margin:2px 4px">@${esc2(n)} · Level ${+d.lvl||1}</p><p>${esc2(d.bio||"")}</p><h3>Showcase</h3>${(d.show||[]).map(c=>row(esc2(c.t),esc2(c.a)+" · "+esc2(c.r),"")).join("")||empty("Nothing here yet.")}${friend?'<button class="btn" disabled>Friends</button>':`<button class="btn" data-f="${esc2(n)}">${req?"Accept request":"Add friend"}</button>`}`);
-}
-document.addEventListener("input",ev=>{if(ev.target.id=="mq"){mq=ev.target.value;paint()}});
-document.addEventListener("change",ev=>{if(ev.target.id=="mf2"){mf=ev.target.value;paint();if(mf=="user")loadPlayers(true)}});
-document.addEventListener("click",ev=>{const r=ev.target.closest("[data-pl]");if(r&&!ev.target.closest("button"))profile(r.dataset.pl)});
-/* Suchfeld behält den Fokus, wenn die Seite neu gezeichnet wird */
-const r0=render;render=function(...a){const e=document.activeElement,had=e&&e.id=="mq",pos=had?e.selectionStart:0;const out=r0.apply(this,a);if(had){const n=document.getElementById("mq");if(n){n.focus();n.setSelectionRange(pos,pos)}}return out};
-/* Freunde und Logout im Profil */
-const pt0=ptab;ptab=function(){const h=pt0(),d=D0;if(!me)return h;
- return h+`<h3>Friends</h3>${d?d.friends.map(n=>`<div data-pl="${esc2(n)}">${row(esc2(n),"Friend · view profile","")}</div>`).join("")+d.requests.map(n=>`<div data-pl="${esc2(n)}">${row(esc2(n),"Wants to be your friend",qb(`data-f="${esc2(n)}"`,"Accept"))}</div>`).join(""):""}<button class="btn s" id="mnew">Add friend</button><button class="btn s" id="mout">Log out</button>`};
 mkAdd=function(){if(!CLOUD_URL)return add0()};
 function listForm(k){
  sheet(`<div class="qttl">List on market</div><p>${esc2(nm(k))}</p><select id="mt"><option value="">Everyone (marketplace)</option>${(D0?D0.friends:[]).map(n=>`<option>${esc2(n)}</option>`).join("")}</select><button class="btn" id="mof" data-k="${k}">List</button>`);
@@ -103,6 +90,7 @@ document.addEventListener("click",ev=>{const t=ev.target;
  else if(t.id=="madd"||t.dataset.f)run(()=>api("friend",{name:t.dataset.f||val("mf").toLowerCase()}));
  else if(t.dataset.list)listForm(t.dataset.list);
  else if(t.id=="mof"){const[r,i]=t.dataset.k.split(":");run(async()=>{await fresh();await api("offer",{rar:r,song:+i,to:val("mt")});toast("Listed")})}
+ else if(t.dataset.offers)sheet(`<div class="qttl">My offers</div><div id="olist" data-id="${t.dataset.offers}">${offersHtml(t.dataset.offers)}</div>`);
  else if(t.dataset.unlist)run(()=>api("unlist",{id:t.dataset.unlist}));
  else if(t.dataset.bid)bidForm(t.dataset.bid);
  else if(t.id=="mbid"){const coins=Math.max(0,Math.floor(+val("bc")||0)),want=val("bw"),id=t.dataset.id;

@@ -119,8 +119,17 @@ document.addEventListener("click",ev=>{const r=ev.target.closest("[data-pl]");if
 const r0=render;render=function(...a){const e=document.activeElement,had=e&&e.id=="mq",pos=had?e.selectionStart:0;const out=r0.apply(this,a);if(had){const n=document.getElementById("mq");if(n){n.focus();n.setSelectionRange(pos,pos)}}return out};
 /* Freunde und Logout im Profil */
 const pt0=ptab;ptab=function(){const h=pt0(),d=D0;if(!me)return h;
- return h+`<h3>Friends</h3>${d?d.friends.map(n=>`<div data-pl="${esc2(n)}">${row(disp(n),"Friend · view profile","")}</div>`).join("")+d.requests.map(n=>`<div data-pl="${esc2(n)}">${row(disp(n),"Wants to be your friend",qb(`data-f="${esc2(n)}"`,"Accept"))}</div>`).join(""):""}<button class="btn s" id="mnew">Add friend</button><button class="btn s" id="mren">Change username</button><button class="btn s" id="mout">Log out</button>`};
+ return h+`<button class="btn s" id="mren">Change username</button><button class="btn s" id="mout">Log out</button>`};
 mkAdd=function(){if(!CLOUD_URL)return add0()};
+/* Friends-Knopf oben rechts im Profil (statt Coins, Sterne, Level) */
+document.head.insertAdjacentHTML("beforeend","<style>#frb{display:none;align-items:center;gap:6px;cursor:pointer;border:0;color:#fff;font:700 14px system-ui}.prof #frb{display:flex}.prof #stars,.prof #coins,.prof #lvl{display:none}.prof .top{padding-top:8px;padding-bottom:6px}</style>");
+const frb=document.createElement("button");frb.className="pill";frb.id="frb";
+if(me)document.getElementById("lvl").after(frb);
+function frPaint(){const n=D0?D0.requests.length:0;frb.innerHTML=`<svg viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Friends${n?" ("+n+")":""}`}
+function friendsSheet(){const d=D0;sheet(`<div class="qttl">Friends</div>${d?d.requests.map(n=>`<div data-pl="${esc2(n)}">${row(disp(n),"Wants to be your friend",qb(`data-f="${esc2(n)}"`,"Accept"))}</div>`).join("")+(d.friends.map(n=>`<div data-pl="${esc2(n)}">${row(disp(n),"Friend · view profile","")}</div>`).join("")||empty("No friends yet.")):empty("Loading...")}<button class="btn s" id="mnew">Add friend</button>`)}
+frb.onclick=friendsSheet;
+const rp0=render;render=function(...a){document.documentElement.classList.toggle("prof",tab=="p");frPaint();return rp0.apply(this,a)};
+frPaint();
 function listForm(k){
  sheet(`<div class="qttl">List on market</div><p>${esc2(nm(k))}</p><select id="mt"><option value="">Everyone (marketplace)</option>${(D0?D0.friends:[]).map(n=>`<option value="${esc2(n)}">${disp(n)}</option>`).join("")}</select><button class="btn" id="mof" data-k="${k}">List</button>`);
 }

@@ -27,17 +27,24 @@ const drop=k=>{const[r,i]=k.split(":");delete bag(r)[i];const v=r=="x"?"x"+i:i;i
 let TK=null;try{TK=JSON.parse(localStorage.getItem("jb_taken"))}catch(e){}
 function setTaken(t){if(!t)return;TK=t;window.jbTaken=new Set(t.x);try{localStorage.setItem("jb_taken",JSON.stringify(t))}catch(e){}}
 if(me)setTaken(TK);
-const next0=nextN;nextN=function(i){if(!me||!TK)return next0(i);const used=TK.e[i]||[];let n=1;while(used.includes(n))n++;return n};
+/* Reservieren BEVOR die Karte angezeigt wird: der Server vergibt Nummer und Exclusive, nicht das Handy */
+function reserve(rar,i){try{const x=new XMLHttpRequest();x.open("POST",CLOUD_URL+"/rest/v1/rpc/mp",false);x.setRequestHeader("apikey",CLOUD_KEY);x.setRequestHeader("Content-Type","application/json");x.send(JSON.stringify({u:me.u,p:me.p,act:"claim",a:{rar,song:i}}));return x.status<300?JSON.parse(x.responseText):null}catch(e){return null}}
+const next0=nextN;nextN=function(i){if(!me||!CLOUD_URL)return next0(i);const c=(reserve("e",i)?.cards||[]).find(c=>c.rar=="e"&&c.song==i);return c?c.n:0}; // 0 = ohne Nummer, bis der Server antwortet
+window.jbReserveX=i=>{if(!me||!CLOUD_URL)return true;const d=reserve("x",i);if(!d)return false;if(d.taken){(window.jbTaken||(window.jbTaken=new Set)).add(i);return false}return true};
+/* noch nicht eingesammelte Box-Karten: reserviert, aber noch nicht in der Collection */
+const pending=()=>new Set((S.pend||[]).map(([i,r])=>(r===true?"e":r)+":"+i).filter(k=>k[0]=="e"||k[0]=="x"));
 const give0=give;give=function(i,r){const ok=give0(i,r);if(ok&&me&&(r===true||r=="e"||r=="x"))setTimeout(sync,50);return ok}; // sofort beim Server anmelden
 async function sync(){if(!me||busy||!CLOUD_URL)return;busy=true;try{
  let d=await api("state");const known=new Set(S.on||[]);let changed=false;
  const srv=()=>new Map(d.cards.map(c=>[c.rar+":"+c.song,c]));
  for(const k of known){const[r,i]=k.split(":");
   if(!srv().has(k)){drop(k);changed=true}
-  else if(!bag(r)[i]){d=await api("release",{rar:r,song:+i});changed=true}}
+  else if(!bag(r)[i]&&!pending().has(k)){d=await api("release",{rar:r,song:+i});changed=true}}
  for(const k of local())if(!known.has(k)&&!srv().has(k)){const[r,i]=k.split(":");const res=await api("claim",{rar:r,song:+i});changed=true;
-  if(res.taken){drop(k);S.coins+=RP[r];toast(nm(k)+" already belongs to someone, you get coins")}else d=res}
- for(const[k,c]of srv()){const[r,i]=k.split(":");if(!bag(r)[i]){bag(r)[i]=1;changed=true}if(r=="e"&&S.n[i]!=c.n){S.n[i]=c.n;changed=true}}
+  if(res.taken){d=await api("state");if(srv().has(k))continue;drop(k);S.coins+=RP[r];toast(nm(k)+" already belongs to someone, you get coins")}else d=res}
+ for(const k of pending())if(!srv().has(k)){const[r,i]=k.split(":");const res=await api("claim",{rar:r,song:+i});
+  if(!res.taken)d=res;else{d=await api("state");if(!srv().has(k)){const e=S.pend.find(([j,q])=>j==i&&q=="x");if(e)e[1]="b";changed=true}}}
+ for(const[k,c]of srv()){const[r,i]=k.split(":");if(!bag(r)[i]&&!pending().has(k)){bag(r)[i]=1;changed=true}if(r=="e"&&S.n[i]!=c.n){S.n[i]=c.n;changed=true}}
  const pay=(await api("collect")).pay;if(pay){S.coins+=pay;changed=true;toast("+"+pay+" coins")}
  S.on=[...srv().keys()];setTaken(d.owned);const nw=JSON.stringify(d)!=JSON.stringify(D0);D0=d;if(changed)save();if(changed||(nw&&(tab=="m"||tab=="p")))render();if(nw)paintBox();loadPlayers()
 }catch(e){if(net)toast(e.message)}busy=false}

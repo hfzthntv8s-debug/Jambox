@@ -66,12 +66,12 @@ function results(){
  const list=D0.offers.filter(o=>(mkTab=="all"||o.by==me.u)&&(!q||String((A[o.song]||[])[mf=="song"?0:4]||"").toLowerCase().includes(q)));
  if(mkTab=="me")return list.map(o=>`<div style="margin-bottom:18px">${row(title(o),o.dest?"Only for "+disp(o.dest):"On the market",qb(`data-unlist="${o.id}"`,"Remove"))}${bidList(o)}</div>`).join("")||empty(q?"No songs found.":"No songs listed yet. Open a card in your collection to list it.");
  return list.map(o=>{const mine=o.by==me.u,b=!mine&&o.bids[0];
-  return row(title(o),`from ${disp(o.by)}${o.dest?" to "+disp(o.dest):""}${b?"<br>Your offer: "+bidText(b):""}`,
+  return row(title(o),`from ${mine?disp(o.by):pl(o.by)}${o.dest?" to "+disp(o.dest):""}${b?"<br>Your offer: "+bidText(b):""}`,
    mine?qb(`data-unlist="${o.id}"`,"Remove"):b?qb(`data-unbid="${b.id}"`,"Withdraw"):qb(`data-bid="${o.id}"`,"Offer"))}).join("")||empty(q?"No songs found.":"Nothing on the market yet.");
 }
 const title=o=>esc2(nm(o.rar+":"+o.song))+(o.rar=="e"?" #"+o.n:"");
 const bidText=b=>[b.coins?"🪙 "+b.coins:"",b.want?esc2(nm(b.want)):""].filter(Boolean).join(" + ");
-const bidList=o=>o.bids.map(b=>row(disp(b.by),bidText(b),qb(`data-take="${b.id}"`,"Accept")+qb(`data-decline="${b.id}"`,"Decline"))).join("")||empty("No offers on this song yet.");
+const bidList=o=>o.bids.map(b=>row(pl(b.by),bidText(b),qb(`data-take="${b.id}"`,"Accept")+qb(`data-decline="${b.id}"`,"Decline"))).join("")||empty("No offers on this song yet.");
 /* Karte in der Collection: auf den Markt stellen, Angebote sehen */
 function marketBtn(i,r){
  const o=D0&&D0.offers.find(o=>o.by==me.u&&o.rar==r&&o.song==i);
@@ -100,7 +100,9 @@ const paint=()=>{const el=document.getElementById("mres");if(el)el.innerHTML=res
 /* eigenes Profil veröffentlichen und alle Spieler laden (siehe market.sql) */
 async function loadPlayers(force){
  if(!me||!CLOUD_URL)return;const P=S.prof;
- const data={name:P.name,ac:P.ac,bn:P.bn,bio:P.bio,lvl:lvl(),show:(P.show||[]).filter(v=>v!=null).map(v=>{const x=typeof v=="string",a=A[x?+v.slice(1):v];return a?{t:a[0],a:a[4],r:x?"Exclusive":"Epic"}:null}).filter(Boolean)};
+ const data={name:P.name,ac:P.ac,bn:P.bn,bio:P.bio,lvl:lvl(),show:(P.show||[]).filter(v=>v!=null).map(v=>{const x=typeof v=="string",a=A[x?+v.slice(1):v];const i=x?+v.slice(1):+v;return a?{t:a[0],a:a[4],r:x?"Exclusive":"Epic",i,n:x?0:S.n[i]||0}:null}).filter(Boolean)};
+ syncMedia();
+ const th=P.theme;if(th)data.th={id:th.id,t:th.t,a:th.a,img:th.img};
  const img=await thumb();if(img&&JSON.stringify(data).length+img.length<4500)data.img=img;
  const j=JSON.stringify(data);if(!force&&j==pdata&&Date.now()-plast<60000)return;pdata=j;plast=Date.now();
  const names=()=>JSON.stringify((players||[]).map(x=>[x.name,x.data.name])),before=names();
@@ -108,18 +110,55 @@ async function loadPlayers(force){
  if(mf=="user")paint();
  if(names()!=before){if(tab=="m"||tab=="p")render();paintBox()} // neue Namen sofort zeigen
 }
-function profile(n){
- const x=(players||[]).find(x=>x.name==n);if(!x)return toast(players?"No profile yet":perr||"Loading players...");const d=x.data,ac=/^#[0-9a-f]{3,8}$/i.test(d.ac)?d.ac:"#1ed760";
- const friend=D0.friends.includes(n),req=D0.requests.includes(n);
- sheet(`<div class="banner" style="background:${BN[+d.bn]||BN[0]}"></div><div class="av" style="background:${ac}">${esc2(n.charAt(0).toUpperCase())}</div><h2 style="margin:8px 4px 0">${esc2(d.name||n)}</h2><p style="color:var(--mu);margin:2px 4px">@${esc2(n)} · Level ${+d.lvl||1}</p><p>${esc2(d.bio||"")}</p><h3>Showcase</h3>${(d.show||[]).map(c=>row(esc2(c.t),esc2(c.a)+" · "+esc2(c.r),"")).join("")||empty("Nothing here yet.")}${friend?'<button class="btn" disabled>Friends</button>':`<button class="btn" data-f="${esc2(n)}">${req?"Accept request":"Add friend"}</button>`}`);
+/* ganze Profilseite eines anderen Spielers */
+const media=new Map(), pl=n=>`<span data-pl="${esc2(n)}" style="text-decoration:underline;cursor:pointer">${disp(n)}</span>`;
+async function getMedia(n,k,sig){const id=n+"|"+k+"|"+sig;if(!media.has(id)){const data=await rpc("jb_media_get",{p_u:me.u,p_p:me.p,p_name:n,p_key:k});if(!data)throw 0;media.set(id,await(await fetch(data)).blob())}return media.get(id)}
+async function profile(n){
+ if(n==me.u)return;
+ if(!(players||[]).some(x=>x.name==n))await loadPlayers(true);
+ const x=(players||[]).find(x=>x.name==n);if(!x)return toast(perr||"No profile yet");
+ const d=x.data,ac=/^#[0-9a-f]{3,8}$/i.test(d.ac)?d.ac:"#1ed760";
+ document.querySelector(".sheet")?.remove();document.getElementById("pfpage")?.remove();
+ const el=document.createElement("div");el.id="pfpage";el.style.cssText="position:fixed;inset:0;z-index:4;overflow-y:auto;background:#150c26;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
+ const friend=D0&&D0.friends.includes(n),req=D0&&D0.requests.includes(n);
+ /* Karten im Showcase: Song ueber Titel und Artist finden, falls die Nummer abweicht */
+ const cards=(d.show||[]).map(c=>{const r=c.r=="Exclusive"?"x":"e",same=i=>A[i]&&A[i][0]==c.t&&A[i][4]==c.a;const i=same(c.i)?c.i:A.findIndex((_,k)=>same(k));return i<0?null:{i,r,n:+c.n||0,key:(r=="x"?"x":"")+i}}).filter(Boolean);
+ const card=(c,mini)=>cardHtml(c.i,c.r,mini).replace(/<div class="num">#\d+<\/div>/,"").replace('<div class="cov"',(c.r=="e"&&c.n?`<div class="num">#${c.n}</div>`:"")+'<div class="cov"');
+ const th=d.th;
+ el.innerHTML=`<div style="max-width:480px;margin:0 auto;padding:8px 16px 32px"><button class="qback" id="pfx" aria-label="Back">‹</button><div class="banner" id="pfb" style="margin-top:8px;background:${BN[+d.bn]||BN[0]}"></div><div class="av" id="pfa" style="background:${ac}">${esc2((d.name||n).charAt(0).toUpperCase())}</div><h2 style="margin:8px 4px 0">${esc2(d.name||n)}</h2><p style="color:var(--mu);margin:2px 4px">@${esc2(n)} · Lv. ${+d.lvl||1}</p><p style="margin:8px 4px">${esc2(d.bio||"")}</p>${th?`<div class="sec" style="display:flex;align-items:center;gap:12px;margin:12px 0">${/^https:\/\//.test(th.img)?`<img src="${esc2(th.img)}" alt="" style="width:56px;height:56px;border-radius:10px">`:""}<div style="flex:1;min-width:0"><div style="font-size:12px;color:var(--mu)">Theme song</div><b>${esc2(th.t)}</b><div style="font-size:13px">${esc2(th.a)}</div></div><button class="qadd on" id="pfplay" aria-label="Play preview">▶</button></div>`:""}<h3>Showcase</h3>${cards.length?`<div class="sc">${cards.map((c,k)=>`<div data-pc="${k}">${card(c,true)}</div>`).join("")}</div>`:empty("Nothing here yet.")}${friend?'<button class="btn" disabled>Friends</button>':`<button class="btn" data-f="${esc2(n)}">${req?"Accept request":"Add friend"}</button>`}</div>`;
+ /* eigene Videos nicht auf fremde Karten legen */
+ const mine=root=>root.querySelectorAll(".card").forEach(c=>c.dataset.v="1");
+ document.body.appendChild(el);mine(el);
+ let au=null;el.querySelector("#pfx").onclick=()=>{au?.pause();el.remove()};
+ const pb=el.querySelector("#pfplay");if(pb)pb.onclick=async()=>{if(au){au.pause();au=null;pb.textContent="▶";return}try{const t=await dzCall("https://api.deezer.com/track/"+(+th.id));au=new Audio(t.preview);au.onended=()=>{au=null;pb.textContent="▶"};await au.play();pb.textContent="❚❚"}catch(e){au=null;toast("Preview not available, tap again")}};
+ let list=[];try{list=await rpc("jb_media_list",{p_u:me.u,p_p:me.p,p_name:n})}catch(e){}
+ const sig=k=>list.find(m=>m.key==k)?.sig;
+ const video=async(root,c)=>{if(!sig(c.key))return;try{const b=await getMedia(n,c.key,sig(c.key)),e=root.querySelector(".card");if(e&&e.isConnected)canvasVideo(e,e.querySelector(".cov"),b)}catch(e){}};
+ el.querySelectorAll("[data-pc]").forEach(w=>{const c=cards[+w.dataset.pc];w.onclick=()=>{sheet(card(c,false));const s=document.querySelector(".sheet");mine(s);video(s,c)}});
+ for(const[k,id]of[["pfp","#pfa"],["bnr","#pfb"]])if(sig(k))getMedia(n,k,sig(k)).then(b=>{const t=el.querySelector(id);t.style.background=`url(${URL.createObjectURL(b)}) center/cover`;if(k=="pfp")t.textContent=""}).catch(()=>{});
+ el.querySelectorAll("[data-pc]").forEach(w=>video(w,cards[+w.dataset.pc]));
 }
+/* eigenes Profilbild, Banner und Showcase-Videos fuer andere hochladen */
+let remote=null,remoteUser="",upBusy=false,upLast=0;const skipped=new Set();
+async function syncMedia(){
+ if(upBusy||Date.now()-upLast<15000)return;upBusy=true;upLast=Date.now();
+ try{await vidReady;
+  if(!remote||remoteUser!=me.u){remote=await rpc("jb_media_list",{p_u:me.u,p_p:me.p,p_name:me.u});remoteUser=me.u}
+  const keys=["pfp","bnr",...(S.prof.show||[]).filter(v=>v!=null).map(String)].filter(k=>VS[k]);
+  for(const m of[...remote])if(!keys.includes(m.key)){await rpc("jb_media_set",{p_u:me.u,p_p:me.p,p_key:m.key,p_sig:"",p_data:null});remote.splice(remote.indexOf(m),1)}
+  for(const k of keys){const b=await vidGet(k);if(!b)continue;const sig=b.size+"-"+b.type;if(remote.some(m=>m.key==k&&m.sig==sig))continue;
+   if(b.size>3000000){if(!skipped.has(k+sig)){skipped.add(k+sig);toast("A video or picture is over 3 MB, others can't see it")}continue}
+   const data=await new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(b)});
+   await rpc("jb_media_set",{p_u:me.u,p_p:me.p,p_key:k,p_sig:sig,p_data:data});remote=remote.filter(m=>m.key!=k);remote.push({key:k,sig})}
+ }catch(e){}
+ upBusy=false}
 document.addEventListener("input",ev=>{if(ev.target.id=="mq"){mq=ev.target.value;paint()}});
 document.addEventListener("change",ev=>{if(ev.target.id=="mf2"){mf=ev.target.value;paint();if(mf=="user")loadPlayers(true)}});
 document.addEventListener("click",ev=>{const r=ev.target.closest("[data-pl]");if(r&&!ev.target.closest("button"))profile(r.dataset.pl)});
 /* Suchfeld behält den Fokus, wenn die Seite neu gezeichnet wird */
 const r0=render;render=function(...a){const e=document.activeElement,had=e&&e.id=="mq",pos=had?e.selectionStart:0;const out=r0.apply(this,a);if(had){const n=document.getElementById("mq");if(n){n.focus();n.setSelectionRange(pos,pos)}}return out};
 /* Freunde und Logout im Profil */
-const pt0=ptab;ptab=function(){const h=pt0(),d=D0;if(!me)return h;
+const ed0=edPage;edPage=function(){const h=ed0();if(!me)return h;
  return h+`<button class="btn s" id="mren">Change username</button><button class="btn s" id="mout">Log out</button>`};
 mkAdd=function(){if(!CLOUD_URL)return add0()};
 /* Friends-Knopf oben rechts im Profil (statt Coins, Sterne, Level) */
@@ -149,7 +188,7 @@ function listForm(k){
 function bidForm(id){
  const o=D0.offers.find(o=>o.id==id);if(!o)return;
  const mine=local().filter(k=>(S.on||[]).includes(k));
- sheet(`<div class="qttl">Make an offer</div><p>${title(o)} from ${disp(o.by)}</p><input id="bc" type="number" inputmode="numeric" min="0" placeholder="Coins"><select id="bw"><option value="">No song</option>${mine.map(k=>`<option value="${k}">${esc2(nm(k))}</option>`).join("")}</select><button class="btn" id="mbid" data-id="${o.id}">Send offer</button>`);
+ sheet(`<div class="qttl">Make an offer</div><p>${title(o)} from ${pl(o.by)}</p><input id="bc" type="number" inputmode="numeric" min="0" placeholder="Coins"><select id="bw"><option value="">No song</option>${mine.map(k=>`<option value="${k}">${esc2(nm(k))}</option>`).join("")}</select><button class="btn" id="mbid" data-id="${o.id}">Send offer</button>`);
 }
 async function rename(nn){
  if(acting)return;acting=true;

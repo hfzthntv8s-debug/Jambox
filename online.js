@@ -8,19 +8,37 @@ function setNet(ok){
  if(!el){el=document.createElement("div");el.id="offl";el.setAttribute("role","alertdialog");el.style.cssText="position:fixed;inset:0;z-index:99999;background:#150c26;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;touch-action:none";document.body.appendChild(el);document.activeElement?.blur()}
  el.innerHTML='<h2 style="margin:0 0 8px">'+(navigator.onLine?"Connecting...":"No connection")+'</h2><p style="color:#9a9a9a">Jambox needs an internet connection.</p>';
 }
+/* Feste Song-ID aus Kuenstler + Titel: die Listenposition ist auf jedem Handy anders */
+const NEW=1000000, sidC=[];let idx=new Map(),idxN=0;
+const sid=i=>{if(sidC[i])return sidC[i];const t=xnorm(A[i][4])+"|"+xnorm(A[i][0]);let h=2166136261;for(let k=0;k<t.length;k++)h=Math.imul(h^t.charCodeAt(k),16777619)>>>0;return sidC[i]=NEW+h%2146000000};
+const toIdx=(id,r)=>{for(;idxN<A.length;idxN++){const k=sid(idxN);idx.has(k)?idx.get(k).push(idxN):idx.set(k,[idxN])}const l=idx.get(+id);return l?l.find(i=>S[r]&&S[r][i])??l[0]:null};
+const out=a=>{const b={...a};if(b.raw){delete b.raw;return b}if(b.song!=null)b.song=sid(+b.song);if(b.want){const[r,i]=b.want.split(":");b.want=r+":"+sid(+i)}return b};
+async function learn(list){const miss=[...new Set(list.filter(n=>n>=NEW&&toIdx(n,"e")==null))];if(!miss.length)return;
+ try{const rows=await rpc("jb_songs",{p_u:me.u,p_p:me.p,p_add:[],p_ids:miss});let ad=false;for(const x of rows)if(xpush(x.a,x.t,x.g)){XT.list.push([x.a,x.t,x.g]);ad=true}
+  if(ad)xreq("readwrite",st=>st.put(XT.list,"list")).catch(()=>{})}catch(e){}}
+async function inn(j){if(!j||!j.cards)return j;
+ const wants=j.offers.flatMap(o=>o.bids.map(b=>b.want&&+b.want.split(":")[1]).filter(Boolean));
+ await learn([...j.cards.map(c=>c.song),...j.offers.map(o=>o.song),...wants]);
+ j.cards=j.cards.map(c=>c.song<NEW?{...c,old:c.song}:{...c,song:toIdx(c.song,c.rar)}).filter(c=>c.song!=null&&A[c.song]);
+ j.offers=j.offers.filter(o=>o.song>=NEW&&toIdx(o.song,o.rar)!=null).map(o=>({...o,song:toIdx(o.song,o.rar),bids:o.bids.map(b=>{if(!b.want)return b;const[r,n]=b.want.split(":"),i=toIdx(n,r);return{...b,want:i==null?null:r+":"+i}})}));
+ if(j.owned){const x=j.owned.x.map(n=>toIdx(n,"x")).filter(i=>i!=null),e={};for(const n in j.owned.e){const i=toIdx(n,"e");if(i!=null)e[i]=j.owned.e[n]}j.owned={x,e}}
+ return j}
+const sent=new Set();
+async function tellSongs(cards){const add=cards.filter(c=>!sent.has(c.song)).map(c=>({id:sid(c.song),a:A[c.song][4],t:A[c.song][0],g:A[c.song][1],i:c.song}));if(!add.length)return;
+ try{await rpc("jb_songs",{p_u:me.u,p_p:me.p,p_add:add,p_ids:[]});add.forEach(x=>sent.add(x.i))}catch(e){}}
 const api=async(act,a={})=>{
  const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);let r,j;
- try{r=await fetch(CLOUD_URL+"/rest/v1/rpc/mp",{method:"POST",signal:c.signal,headers:{apikey:CLOUD_KEY,"Content-Type":"application/json"},body:JSON.stringify({u:me.u,p:me.p,act,a})});j=await r.json()}
+ try{r=await fetch(CLOUD_URL+"/rest/v1/rpc/mp",{method:"POST",signal:c.signal,headers:{apikey:CLOUD_KEY,"Content-Type":"application/json"},body:JSON.stringify({u:me.u,p:me.p,act,a:out(a)})});j=await r.json()}
  catch(e){setNet(false);throw new Error("No connection")}
  finally{clearTimeout(t)}
  if(r.status>=500){setNet(false);throw new Error("No connection")}
  setNet(true);
  if(!r.ok){if(/was renamed/.test(j.message)&&localStorage.getItem("mp_me"))logout();throw new Error(j.message)}
- return j};
+ return inn(j)};
 const logout=()=>{CL=null;localStorage.removeItem("jb_cloud");localStorage.removeItem("mp_me");location.reload()};
 if(me&&CLOUD_URL){setNet(false);addEventListener("offline",()=>setNet(false));addEventListener("online",()=>sync())}
 const bag=r=>r=="x"?S.x:S.e, nm=k=>{const[r,i]=k.split(":");return (r=="x"?"Exclusive ":"Epic ")+(A[i]?A[i][0]+" – "+A[i][4]:"?")};
-const local=()=>["e","x"].flatMap(r=>Object.keys(bag(r)).filter(i=>bag(r)[i]).map(i=>r+":"+i));
+const local=()=>["e","x"].flatMap(r=>Object.keys(bag(r)).filter(i=>bag(r)[i]&&A[i]).map(i=>r+":"+i));
 const drop=k=>{const[r,i]=k.split(":");delete bag(r)[i];const v=r=="x"?"x"+i:i;if(VS[v]){vidDel(v).catch(()=>{});delete VS[v]}if(r=="e")delete S.n[i]};
 
 /* Was anderen gehoert: Exclusives fallen nicht mehr, Epics bekommen die naechste freie Nummer */
@@ -28,14 +46,22 @@ let TK=null;try{TK=JSON.parse(localStorage.getItem("jb_taken"))}catch(e){}
 function setTaken(t){if(!t)return;TK=t;window.jbTaken=new Set(t.x);try{localStorage.setItem("jb_taken",JSON.stringify(t))}catch(e){}}
 if(me)setTaken(TK);
 /* Reservieren BEVOR die Karte angezeigt wird: der Server vergibt Nummer und Exclusive, nicht das Handy */
-function reserve(rar,i){try{const x=new XMLHttpRequest();x.open("POST",CLOUD_URL+"/rest/v1/rpc/mp",false);x.setRequestHeader("apikey",CLOUD_KEY);x.setRequestHeader("Content-Type","application/json");x.send(JSON.stringify({u:me.u,p:me.p,act:"claim",a:{rar,song:i}}));return x.status<300?JSON.parse(x.responseText):null}catch(e){return null}}
-const next0=nextN;nextN=function(i){if(!me||!CLOUD_URL)return next0(i);const c=(reserve("e",i)?.cards||[]).find(c=>c.rar=="e"&&c.song==i);return c?c.n:0}; // 0 = ohne Nummer, bis der Server antwortet
+function reserve(rar,i){try{const x=new XMLHttpRequest();x.open("POST",CLOUD_URL+"/rest/v1/rpc/mp",false);x.setRequestHeader("apikey",CLOUD_KEY);x.setRequestHeader("Content-Type","application/json");x.send(JSON.stringify({u:me.u,p:me.p,act:"claim",a:{rar,song:sid(i)}}));return x.status<300?JSON.parse(x.responseText):null}catch(e){return null}}
+const next0=nextN;nextN=function(i){if(!me||!CLOUD_URL)return next0(i);const c=(reserve("e",i)?.cards||[]).find(c=>c.rar=="e"&&c.song==sid(i));return c?c.n:0}; // 0 = ohne Nummer, bis der Server antwortet
 window.jbReserveX=i=>{if(!me||!CLOUD_URL)return true;const d=reserve("x",i);if(!d)return false;if(d.taken){(window.jbTaken||(window.jbTaken=new Set)).add(i);return false}return true};
 /* noch nicht eingesammelte Box-Karten: reserviert, aber noch nicht in der Collection */
 const pending=()=>new Set((S.pend||[]).map(([i,r])=>(r===true?"e":r)+":"+i).filter(k=>k[0]=="e"||k[0]=="x"));
 const give0=give;give=function(i,r){const ok=give0(i,r);if(ok&&me&&(r===true||r=="e"||r=="x"))setTimeout(sync,50);return ok}; // sofort beim Server anmelden
 async function sync(){if(!me||busy||!CLOUD_URL)return;busy=true;try{
- let d=await api("state");const known=new Set(S.on||[]);let changed=false;
+ await window.xReady;
+ let d=await api("state");
+ /* alte Eintraege (Listenposition) einmalig auf die feste ID umziehen */
+ const olds=d.cards.filter(c=>c.old!=null);
+ for(const c of olds){const k=c.rar+":"+c.song;
+  if(!d.cards.some(x=>x.old==null&&x.rar==c.rar&&x.song==c.song)){const res=await api("claim",{rar:c.rar,song:c.song});if(res.taken){drop(k);S.coins+=RP[c.rar];toast(nm(k)+" already belongs to someone, you get coins")}else bag(c.rar)[c.song]=1}
+  await api("release",{rar:c.rar,song:c.old,raw:true});}
+ if(olds.length){save();d=await api("state")}
+ const known=new Set(S.on||[]);let changed=false;
  const srv=()=>new Map(d.cards.map(c=>[c.rar+":"+c.song,c]));
  for(const k of known){const[r,i]=k.split(":");
   if(!srv().has(k)){drop(k);changed=true}
@@ -45,6 +71,7 @@ async function sync(){if(!me||busy||!CLOUD_URL)return;busy=true;try{
  for(const k of pending())if(!srv().has(k)){const[r,i]=k.split(":");const res=await api("claim",{rar:r,song:+i});
   if(!res.taken)d=res;else{d=await api("state");if(!srv().has(k)){const e=S.pend.find(([j,q])=>j==i&&q=="x");if(e)e[1]="b";changed=true}}}
  for(const[k,c]of srv()){const[r,i]=k.split(":");if(!bag(r)[i]&&!pending().has(k)){bag(r)[i]=1;changed=true}if(r=="e"&&S.n[i]!=c.n){S.n[i]=c.n;changed=true}}
+ await tellSongs(d.cards);
  const pay=(await api("collect")).pay;if(pay){S.coins+=pay;changed=true;toast("+"+pay+" coins")}
  S.on=[...srv().keys()];setTaken(d.owned);const nw=JSON.stringify(d)!=JSON.stringify(D0);D0=d;if(changed)save();if(changed||(nw&&(tab=="m"||tab=="p")))render();if(nw)paintBox();loadPlayers()
 }catch(e){if(net)toast(e.message)}busy=false}
@@ -129,7 +156,7 @@ async function profile(n){
  const el=document.createElement("div");el.id="pfpage";el.style.cssText="position:fixed;inset:0;z-index:4;overflow-y:auto;background:#150c26;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
  const friend=D0&&D0.friends.includes(n),req=D0&&D0.requests.includes(n);
  /* Karten im Showcase: Song ueber Titel und Artist finden, falls die Nummer abweicht */
- const cards=(d.show||[]).map(c=>{const r=c.r=="Exclusive"?"x":"e",same=i=>A[i]&&A[i][0]==c.t&&A[i][4]==c.a;const i=same(c.i)?c.i:A.findIndex((_,k)=>same(k));return i<0?null:{i,r,n:+c.n||0,key:(r=="x"?"x":"")+i}}).filter(Boolean);
+ const cards=(d.show||[]).map(c=>{const r=c.r=="Exclusive"?"x":"e",same=i=>A[i]&&A[i][0]==c.t&&A[i][4]==c.a;const i=same(c.i)?c.i:A.findIndex((_,k)=>same(k));return i<0?null:{i,r,n:+c.n||0,key:(r=="x"?"x":"")+c.i}}).filter(Boolean);
  const card=(c,mini)=>cardHtml(c.i,c.r,mini).replace(/<div class="num">#\d+<\/div>/,"").replace('<div class="cov"',(c.r=="e"&&c.n?`<div class="num">#${c.n}</div>`:"")+'<div class="cov"');
  const th=d.th;
  el.innerHTML=`<div style="max-width:480px;margin:0 auto;padding:8px 16px 32px"><button class="qback" id="pfx" aria-label="Back">‹</button><div class="banner" id="pfb" style="margin-top:8px;background:${BN[+d.bn]||BN[0]}"></div><div class="av" id="pfa" style="background:${ac}">${esc2((d.name||n).charAt(0).toUpperCase())}</div><h2 style="margin:8px 4px 0">${esc2(d.name||n)}</h2><p style="color:var(--mu);margin:2px 4px">@${esc2(n)} · Lv. ${+d.lvl||1}</p><p style="margin:8px 4px">${esc2(d.bio||"")}</p>${th?`<div class="sec" style="display:flex;align-items:center;gap:12px;margin:12px 0">${/^https:\/\//.test(th.img)?`<img src="${esc2(th.img)}" alt="" style="width:56px;height:56px;border-radius:10px">`:""}<div style="flex:1;min-width:0"><div style="font-size:12px;color:var(--mu)">Theme song</div><b>${esc2(th.t)}</b><div style="font-size:13px">${esc2(th.a)}</div></div><button class="qadd on" id="pfplay" aria-label="Play preview">▶</button></div>`:""}<h3>Showcase</h3>${cards.length?`<div class="sc">${cards.map((c,k)=>`<div data-pc="${k}">${card(c,true)}</div>`).join("")}</div>`:empty("Nothing here yet.")}${friend?'<button class="btn" disabled>Friends</button>':`<button class="btn" data-f="${esc2(n)}">${req?"Accept request":"Add friend"}</button>`}</div>`;

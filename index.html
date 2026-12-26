@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="color-scheme" content="dark"><style>#splash{position:fixed;inset:-60px;z-index:100001;background:#1c1c1e}</style>
-<meta name="app-version" content="30"><title>Jambox</title>
+<meta name="app-version" content="31"><title>Jambox</title>
 <meta name="claude:search" content="Jambox is a music card collecting game. Open genre boxes and collect artists as Base or Epic cards, merge songs in quests, and customize a profile with banner, bio and showcase. Dark design with green accents, similar to a music collecting app.">
 <meta name="theme-color" content="#150c26">
 <meta name="description" content="Jambox - a music card collecting game">
@@ -478,7 +478,7 @@ html.nos body{padding-bottom:0}
 <div class="top"><div class="logo" onclick="adminTap()">JAM<b>BOX</b></div><div style="display:flex;gap:6px"><div class="pill" id="stars" onclick="shopOpen()" style="cursor:pointer">⭐ 0</div><div class="pill" id="coins"></div><div class="pill" id="lvl"></div></div></div>
 <div class="wrap" id="main"></div>
 <nav id="nav"></nav>
-<script src="songs-extra.js?v=30"></script>
+<script src="songs-extra.js?v=31"></script>
 <script>
 const A0=[["Luna Vex","Pop","🌙","#6a3de8"],["Nova Rae","Pop","✨","#e83d8c"],["Kiro","Hip Hop","🎤","#d98a1c"],["DJ Pixel","Electro","🎧","#1c9bd9"],["Mara Bell","Soul","🔔","#b8326a"],["Echo Drift","Indie","🌊","#1c8c7a"],["Sunny Kay","Pop","☀️","#d9b41c"],["Vela","R&B","🪐","#5a3de8"],["Neon Harbor","Synthwave","🌃","#3d5ae8"],["Tia Moon","Folk","🌿","#3a9c3a"],["Rook","Rock","🎸","#9c3a3a"],["Aya Sol","Jazz","🎷","#8c5a1c"],["Bex","Hip Hop","🔥","#c2561c"],["Volt","Electro","⚡","#1cd9c2"],["Ivy Lane","Indie","🍃","#4a8c5a"],["Sol Marek","Soul","🕯️","#a83a5a"],["Cass","Rock","🤘","#6a6a6a"],["Dex","R&B","💫","#4a3a9c"],["Fern","Folk","🍂","#9c6a2a"],["Blue Quill","Jazz","🎺","#2a5a9c"],["Chrome","Synthwave","🕶️","#9c2a9c"]];
 const L0={Pop:"Taylor Swift|Ariana Grande|Billie Eilish|Dua Lipa|Olivia Rodrigo|Sabrina Carpenter|Ed Sheeran|Harry Styles|Lady Gaga|Justin Bieber","Hip Hop":"Drake|Kendrick Lamar|Travis Scott|Eminem|J. Cole|Tyler, the Creator|Post Malone|Future|21 Savage|Nicki Minaj",Electro:"Calvin Harris|David Guetta|Martin Garrix|Avicii|Marshmello|The Chainsmokers|Daft Punk|Skrillex|Tiësto|Zedd",Soul:"Aretha Franklin|Stevie Wonder|Marvin Gaye|Amy Winehouse|Al Green|Otis Redding|Sam Cooke|Leon Bridges|Lauryn Hill|Alicia Keys",Indie:"Arctic Monkeys|Tame Impala|The Strokes|Mac DeMarco|Phoebe Bridgers|Mitski|Vampire Weekend|Florence + The Machine|Lana Del Rey|Arcade Fire","R&B":"The Weeknd|SZA|Frank Ocean|Beyoncé|Rihanna|Usher|Chris Brown|Summer Walker|Daniel Caesar|H.E.R.",Rock:"Queen|Nirvana|Foo Fighters|Metallica|Led Zeppelin|AC/DC|Linkin Park|Imagine Dragons|Red Hot Chili Peppers|Green Day",Jazz:"Miles Davis|John Coltrane|Louis Armstrong|Ella Fitzgerald|Billie Holiday|Duke Ellington|Nina Simone|Dave Brubeck|Chet Baker|Herbie Hancock"};
@@ -725,7 +725,7 @@ const e=esc(n),ids=aSongs(n),g=apGlow(ids);
 return head("")+`<div style="text-align:center"><div class="qav" data-ar="${e}" style="width:132px;height:132px;font-size:48px;margin:0 auto;${g?`border:3px solid ${g};box-shadow:0 0 22px ${g}cc,0 0 48px ${g}55`:""}">${esc(n[0]||"?")}</div><h2 style="margin:18px 0 28px">${e}</h2></div>${[["t","Shiny","#ffc400"],["v","Vinyl","#d9d9d9"],["e","Epic","#3b82f6"],["x","Exclusive","#a855f7"],["b","Base","#9a9ea6"]].sort((x,y)=>(y[0]=="b")-(x[0]=="b")).map(([r,t,c])=>{const h=ids.filter(i=>RM(r)[i]).length;return `<div style="margin:0 4px 18px"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>${t}</span><b>${h} / ${ids.length}</b></div><div style="height:6px;border-radius:3px;background:#ffffff14"><div style="height:100%;border-radius:3px;background:${c};width:${ids.length?h/ids.length*100:0}%"></div></div></div>`}).join("")}<div style="display:flex;gap:10px;margin-top:30px"><button class="btn s" style="flex:1" onclick="arEdit=true;arQ='';render()">Change artist</button><button class="btn s" style="flex:1;color:#ff4d4f" onclick="apSet(arK,null)">Remove</button></div>`}
 /* best complete tier: exclusive > epic > shiny */
 function apGlow(ids){const t=[["x","#a855f7"],["e","#3b82f6"],["t","#ffc400"]].find(([r])=>ids.length&&ids.every(i=>RM(r)[i]));return t?t[1]:""}
-function apPage(){const l=S.prof.ap||[];return `<div style="display:flex;align-items:center;gap:10px"><button class="qback" onclick="tab='p';render()">‹</button><div class="qttl" style="flex:1">Artist progress</div><button class="qadd" onclick="apPick()">+</button></div>${l.map(n=>{const e=esc(n),o=apOpen===n,ids=aSongs(n),g=apGlow(ids);return `<div class="qrow" data-n="${e}" onclick="apTog(this.dataset.n)" style="display:block;margin:14px 0 0;${g?`border:2px solid ${g};box-shadow:0 0 14px ${g}cc,0 0 30px ${g}66,inset 0 0 12px ${g}44`:""}"><div style="display:flex;align-items:center;gap:12px"><div class="qav" data-ar="${e}">${esc(n[0]||"?")}</div><b style="flex:1">${e}</b><button aria-label="Unfavorite" data-n="${e}" onclick="event.stopPropagation();apDel(this.dataset.n)" style="background:none;border:0;color:#ffd23f;font-size:24px;padding:4px 8px">★</button></div>${o?[["b","Base"],["t","Shiny"],["v","Vinyl"],["e","Epic"],["x","Exclusive"]].map(([r,t])=>`<div style="display:flex;justify-content:space-between;margin-top:8px"><span>${t}</span><b>${ids.filter(i=>RM(r)[i]).length} / ${ids.length}</b></div>`).join(""):""}</div>`}).join("")||`<p style="color:var(--mu)">Tap + to add an artist.</p>`}`}
+function apPage(){const l=S.prof.ap||[];return `<div style="display:flex;align-items:center;gap:10px"><button class="qback" onclick="tab='p';render()">‹</button><div class="qttl" style="flex:1">Artist progress</div><button class="qadd" onclick="apPick()">+</button></div>${l.map(n=>{const e=esc(n),o=apOpen===n,ids=aSongs(n),g=apGlow(ids);return `<div class="qrow" data-n="${e}" onclick="apTog(this.dataset.n)" style="display:block;margin:14px 0 0;${g?`border:2px solid ${g};box-shadow:0 0 14px ${g}cc,0 0 30px ${g}66,inset 0 0 12px ${g}44`:""}"><div style="display:flex;align-items:center;gap:12px"><div class="qav" data-ar="${e}">${esc(n[0]||"?")}</div><b style="flex:1">${e}</b><button aria-label="Unfavorite" data-n="${e}" onclick="event.stopPropagation();apDel(this.dataset.n)" style="background:none;border:0;color:#ffd23f;font-size:24px;padding:4px 8px">★</button></div>${o?[["b","Base"],["t","Shiny"],["v","Vinyl"],["e","Epic"],["x","Exclusive"]].map(([r,t])=>`<div style="display:flex;justify-content:space-between;margin-top:8px"><span>${t}</span><b>${ids.filter(i=>RM(r)[i]).length} / ${ids.length}</b></div>`).join("")+`<button data-n="${e}" onclick="event.stopPropagation();reportArtist(this.dataset.n)" style="display:block;margin:12px auto 0;background:none;border:0;padding:4px 8px;color:var(--mu);font-size:12px">Report missing songs</button>`:""}</div>`}).join("")||`<p style="color:var(--mu)">Tap + to add an artist.</p>`}`}
 function apTog(n){apOpen=apOpen===n?null:n;render()}
 function apDel(n){S.prof.ap=(S.prof.ap||[]).filter(x=>x!==n);apOpen=null;save();render()}
 function apRows(q){q=q.trim().toLowerCase();const have=S.prof.ap||[];return artists.filter(n=>!have.includes(n)&&n.toLowerCase().includes(q)).slice(0,40).map(n=>{const e=esc(n);return `<div class="qrow" style="display:flex;align-items:center;gap:12px" data-n="${e}" onclick="apAdd(this.dataset.n)"><div class="qav" data-ar="${e}">${esc(n[0]||"?")}</div><b>${e}</b></div>`}).join("")||`<p style="color:var(--mu)">No artist found.</p>`}
@@ -1100,9 +1100,7 @@ let newRun=false;
 function relPopup(){if(document.getElementById("relpop"))return;const d=document.createElement("div");d.id="relpop";d.style.cssText="position:fixed;inset:0;z-index:99998;background:#000b;display:flex;align-items:center;justify-content:center;padding:24px";
  d.innerHTML='<div style="background:#22133d;border:1px solid #ffffff2e;border-radius:24px;padding:28px 24px;width:100%;max-width:320px;text-align:center;color:#fff"><h2 style="margin:0 0 18px;font:800 22px system-ui">New releases added!</h2><button class="btn" style="width:100%">Okay</button></div>';
  d.querySelector("button").onclick=()=>d.remove();document.body.appendChild(d)}
-async function newSongs(){if(newRun||Date.now()-+localStorage.getItem("jb_newt2")<108e5)return;newRun=true;
- let found=0,added=0,failed=0;const todo=[...new Set(A.map(a=>a[4]))].filter(a=>a!="Arcane"),tries={};
- const check=async ar=>{
+async function relArtist(ar,c){
   const f=await dzCall("https://api.deezer.com/search/artist?q="+encodeURIComponent(ar)+"&limit=25");if(!f||f.error)throw 0;
   const m=(f.data||[]).filter(x=>nmA(x.name)===nmA(ar)).sort((a,b)=>(b.nb_fan||0)-(a.nb_fan||0))[0];if(!m)return;
   const al=await xAll("https://api.deezer.com/artist/"+m.id+"/albums?limit=100");
@@ -1111,16 +1109,28 @@ async function newSongs(){if(newRun||Date.now()-+localStorage.getItem("jb_newt2"
   /* schon frueher erschienene Titel (z.B. auf Deluxe-Alben) sind nicht neu */
   const old=new Set();for(const x of al.filter(x=>!fresh.includes(x)&&daysOld(x.release_date)>60))for(const t of await tracks(x))old.add(xnorm(t.title));
   for(const x of fresh.sort((a,b)=>a.release_date.localeCompare(b.release_date)))for(const t of await tracks(x)){
-   if(old.has(xnorm(t.title)))continue;const k=relKey(ar,t.title);if(!REL[k]){REL[k]=x.release_date;found++}
-   CHK[ar+"|"+t.title]=1;if(xpush(ar,t.title)){XT.list.push([ar,t.title]);added++}}};
- const save2=async()=>{localStorage.setItem("jb_rel",JSON.stringify(REL));if(added){added=0;saveChk();await xreq("readwrite",st=>st.put(XT.list,"list"));render()}};
+   if(old.has(xnorm(t.title)))continue;const k=relKey(ar,t.title);if(!REL[k]){REL[k]=x.release_date;c.found++}
+   CHK[ar+"|"+t.title]=1;if(xpush(ar,t.title)){XT.list.push([ar,t.title]);c.added++}}}
+/* Button bei Artist progress: fehlende Songs fuer genau diesen Artist holen */
+const reporting=new Set();
+async function reportArtist(ar){if(reporting.has(ar))return;reporting.add(ar);toast("Looking for new songs...");
+ try{await chkReady;const before=A.length,c={found:0,added:0};
+  await relArtist(ar,c);
+  if(ar!="Arcane"){if(!await xArtist(ar)){toast("Artist not found on Deezer");reporting.delete(ar);return}}else{localStorage.removeItem("jb_arct");await arcImport()}
+  localStorage.setItem("jb_rel",JSON.stringify(REL));saveChk();await xreq("readwrite",st=>st.put(XT.list,"list"));render();
+  const n=A.length-before;n?relPopup():toast("No new songs found")
+ }catch(e){toast("Couldn't check right now, try again later")}
+ reporting.delete(ar)}
+async function newSongs(){if(newRun||Date.now()-+localStorage.getItem("jb_newt2")<108e5)return;newRun=true;
+ const c={found:0,added:0};let failed=0;const todo=[...new Set(A.map(a=>a[4]))].filter(a=>a!="Arcane"),tries={};
+ const save2=async()=>{localStorage.setItem("jb_rel",JSON.stringify(REL));if(c.added){c.added=0;saveChk();await xreq("readwrite",st=>st.put(XT.list,"list"));render()}};
  try{await chkReady;
   while(todo.length){const ar=todo.shift();
-   try{await check(ar);await save2()}
+   try{await relArtist(ar,c);await save2()}
    catch(e){tries[ar]=(tries[ar]||0)+1;if(tries[ar]<3)todo.push(ar);else failed++;await xsleep(5000)} // Deezer bremst: spaeter nochmal
   }
   if(!failed)localStorage.setItem("jb_newt2",Date.now());
-  if(found)relPopup();
+  if(c.found)relPopup();
  }catch(e){}
  newRun=false}
 xReady.then(()=>{newSongs();setInterval(newSongs,600000)});</script>
@@ -1141,7 +1151,7 @@ async function newCover(i){if(covBusy||!A[i])return;covBusy=true;toast("Checking
   document.querySelectorAll('.cov[data-i="'+i+'"]').forEach(loadCov);toast("Cover updated")
  }catch(e){toast("Couldn't check the cover, try again")}
  covBusy=false}</script>
-<script src="online.js?v=30"></script>
+<script src="online.js?v=31"></script>
 <script>
 /* ---- Update-Pop-up: bei jedem Update die Zahl in <meta name="app-version"> und bei ?v= erhöhen ---- */
 (()=>{const cur=+document.querySelector('meta[name="app-version"]').content;let busy=false;

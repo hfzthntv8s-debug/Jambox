@@ -101,7 +101,8 @@ const paint=()=>{const el=document.getElementById("mres");if(el)el.innerHTML=res
 async function loadPlayers(force){
  if(!me||!CLOUD_URL)return;const P=S.prof;
  const data={name:P.name,ac:P.ac,bn:P.bn,bio:P.bio,lvl:lvl(),show:(P.show||[]).filter(v=>v!=null).map(v=>{const x=typeof v=="string",a=A[x?+v.slice(1):v];return a?{t:a[0],a:a[4],r:x?"Exclusive":"Epic"}:null}).filter(Boolean)};
- const j=JSON.stringify(data);if(!force&&j==pdata&&Date.now()-plast<20000)return;pdata=j;plast=Date.now();
+ const img=await thumb();if(img&&JSON.stringify(data).length+img.length<4500)data.img=img;
+ const j=JSON.stringify(data);if(!force&&j==pdata&&Date.now()-plast<60000)return;pdata=j;plast=Date.now();
  const names=()=>JSON.stringify((players||[]).map(x=>[x.name,x.data.name])),before=names();
  try{players=await rpc("jb_players",{p_u:me.u,p_p:me.p,p_data:data});perr=""}catch(e){perr="Player search is not available yet."}
  if(mf=="user")paint();
@@ -126,9 +127,21 @@ document.head.insertAdjacentHTML("beforeend","<style>#frb{display:none;align-ite
 const frb=document.createElement("button");frb.className="pill";frb.id="frb";
 if(me)document.getElementById("lvl").after(frb);
 function frPaint(){const n=D0?D0.requests.length:0;frb.innerHTML=`<svg viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Friends${n?" ("+n+")":""}`}
-function friendsSheet(){const d=D0;sheet(`<div class="qttl">Friends</div>${d?d.requests.map(n=>`<div data-pl="${esc2(n)}">${row(disp(n),"Wants to be your friend",qb(`data-f="${esc2(n)}"`,"Accept"))}</div>`).join("")+(d.friends.map(n=>`<div data-pl="${esc2(n)}">${row(disp(n),"Friend · view profile","")}</div>`).join("")||empty("No friends yet.")):empty("Loading...")}<button class="btn s" id="mnew">Add friend</button>`)}
-frb.onclick=friendsSheet;
-const rp0=render;render=function(...a){document.documentElement.classList.toggle("prof",tab=="p");frPaint();return rp0.apply(this,a)};
+/* eigene Friends-Seite: Profilbild | Name | Lv */
+const frAv=(n,x)=>{const c="width:48px;height:48px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;color:#000;";
+ if(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x.img))return `<i style="${c}background:url(${x.img}) center/cover"></i>`;
+ return `<i style="${c}font-style:normal;background:${/^#[0-9a-f]{3,8}$/i.test(x.ac)?x.ac:"#1ed760"}">${esc2((x.name||n).charAt(0).toUpperCase())}</i>`};
+const frRow=(n,btn)=>{const x=((players||[]).find(p=>p.name==n)||{}).data||{};return `<div class="qrow" data-pl="${esc2(n)}" style="display:flex;align-items:center;gap:12px">${frAv(n,x)}<b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${disp(n)}</b>${btn||`<b>${x.lvl?"Lv"+(+x.lvl||1):""}</b>`}</div>`};
+function frDraw(){const el=document.getElementById("frp");if(!el)return;const d=D0,top=el.scrollTop;
+ el.innerHTML=`<div style="max-width:480px;margin:0 auto;padding:8px 16px 24px"><div style="display:grid;grid-template-columns:44px 1fr 44px;align-items:center;margin-bottom:14px"><button class="qback" id="frx" aria-label="Back">‹</button><div class="qttl" style="margin:0;text-align:center">Friends</div></div>${d?d.requests.map(n=>frRow(n,qb(`data-f="${esc2(n)}"`,"Accept"))).join("")+(d.friends.map(n=>frRow(n)).join("")||empty("No friends yet.")):empty("Loading...")}<button class="btn s" id="mnew">Add friend</button></div>`;
+ el.scrollTop=top;el.querySelector("#frx").onclick=()=>el.remove()}
+frb.onclick=()=>{if(document.getElementById("frp"))return;const el=document.createElement("div");el.id="frp";el.style.cssText="position:fixed;inset:0;z-index:4;overflow-y:auto;background:#150c26;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";document.body.appendChild(el);frDraw();loadPlayers(true).then(frDraw)};
+/* kleines Profilbild fuer die Freundesliste der anderen */
+let thumbSrc="",thumbVal="";
+async function thumb(){const src=(PIMG.pfp&&VS.pfp)?PIMG.pfp:"";if(src==thumbSrc)return thumbVal;
+ let v="";if(src)try{const img=new Image();img.src=src;await img.decode();const c=document.createElement("canvas");c.width=c.height=56;const s=Math.min(img.width,img.height);c.getContext("2d").drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,56,56);for(const q of[.7,.5,.3]){v=c.toDataURL("image/jpeg",q);if(v.length<=3000)break}if(v.length>3000)v=""}catch(e){return ""}
+ thumbSrc=src;return thumbVal=v}
+const rp0=render;render=function(...a){document.documentElement.classList.toggle("prof",tab=="p");frPaint();const out=rp0.apply(this,a);frDraw();return out};
 frPaint();
 function listForm(k){
  sheet(`<div class="qttl">List on market</div><p>${esc2(nm(k))}</p><select id="mt"><option value="">Everyone (marketplace)</option>${(D0?D0.friends:[]).map(n=>`<option value="${esc2(n)}">${disp(n)}</option>`).join("")}</select><button class="btn" id="mof" data-k="${k}">List</button>`);

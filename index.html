@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="color-scheme" content="dark"><style>#splash{position:fixed;inset:-60px;z-index:100001;background:#1c1c1e}</style>
-<meta name="app-version" content="26"><title>Jambox</title>
+<meta name="app-version" content="29"><title>Jambox</title>
 <meta name="claude:search" content="Jambox is a music card collecting game. Open genre boxes and collect artists as Base or Epic cards, merge songs in quests, and customize a profile with banner, bio and showcase. Dark design with green accents, similar to a music collecting app.">
 <meta name="theme-color" content="#150c26">
 <meta name="description" content="Jambox - a music card collecting game">
@@ -478,7 +478,7 @@ html.nos body{padding-bottom:0}
 <div class="top"><div class="logo" onclick="adminTap()">JAM<b>BOX</b></div><div style="display:flex;gap:6px"><div class="pill" id="stars" onclick="shopOpen()" style="cursor:pointer">⭐ 0</div><div class="pill" id="coins"></div><div class="pill" id="lvl"></div></div></div>
 <div class="wrap" id="main"></div>
 <nav id="nav"></nav>
-<script src="songs-extra.js?v=26"></script>
+<script src="songs-extra.js?v=29"></script>
 <script>
 const A0=[["Luna Vex","Pop","🌙","#6a3de8"],["Nova Rae","Pop","✨","#e83d8c"],["Kiro","Hip Hop","🎤","#d98a1c"],["DJ Pixel","Electro","🎧","#1c9bd9"],["Mara Bell","Soul","🔔","#b8326a"],["Echo Drift","Indie","🌊","#1c8c7a"],["Sunny Kay","Pop","☀️","#d9b41c"],["Vela","R&B","🪐","#5a3de8"],["Neon Harbor","Synthwave","🌃","#3d5ae8"],["Tia Moon","Folk","🌿","#3a9c3a"],["Rook","Rock","🎸","#9c3a3a"],["Aya Sol","Jazz","🎷","#8c5a1c"],["Bex","Hip Hop","🔥","#c2561c"],["Volt","Electro","⚡","#1cd9c2"],["Ivy Lane","Indie","🍃","#4a8c5a"],["Sol Marek","Soul","🕯️","#a83a5a"],["Cass","Rock","🤘","#6a6a6a"],["Dex","R&B","💫","#4a3a9c"],["Fern","Folk","🍂","#9c6a2a"],["Blue Quill","Jazz","🎺","#2a5a9c"],["Chrome","Synthwave","🕶️","#9c2a9c"]];
 const L0={Pop:"Taylor Swift|Ariana Grande|Billie Eilish|Dua Lipa|Olivia Rodrigo|Sabrina Carpenter|Ed Sheeran|Harry Styles|Lady Gaga|Justin Bieber","Hip Hop":"Drake|Kendrick Lamar|Travis Scott|Eminem|J. Cole|Tyler, the Creator|Post Malone|Future|21 Savage|Nicki Minaj",Electro:"Calvin Harris|David Guetta|Martin Garrix|Avicii|Marshmello|The Chainsmokers|Daft Punk|Skrillex|Tiësto|Zedd",Soul:"Aretha Franklin|Stevie Wonder|Marvin Gaye|Amy Winehouse|Al Green|Otis Redding|Sam Cooke|Leon Bridges|Lauryn Hill|Alicia Keys",Indie:"Arctic Monkeys|Tame Impala|The Strokes|Mac DeMarco|Phoebe Bridgers|Mitski|Vampire Weekend|Florence + The Machine|Lana Del Rey|Arcade Fire","R&B":"The Weeknd|SZA|Frank Ocean|Beyoncé|Rihanna|Usher|Chris Brown|Summer Walker|Daniel Caesar|H.E.R.",Rock:"Queen|Nirvana|Foo Fighters|Metallica|Led Zeppelin|AC/DC|Linkin Park|Imagine Dragons|Red Hot Chili Peppers|Green Day",Jazz:"Miles Davis|John Coltrane|Louis Armstrong|Ella Fitzgerald|Billie Holiday|Duke Ellington|Nina Simone|Dave Brubeck|Chet Baker|Herbie Hancock"};
@@ -912,7 +912,7 @@ const covMem={};let covMan={};
 const manP=fetch("covers/manifest.json").then(r=>r.ok?r.json():{}).catch(()=>({})).then(m=>{covMan=m});
 function covKey(i){return "cv8_"+i}
 function lookupCover(i){return covMem[i]||(covMem[i]=dzCover(A[i]).then(r=>{if(!r||!r.u){delete covMem[i];return "none"}try{localStorage.setItem(covKey(i),JSON.stringify({u:r.u,k:r.k,t:Date.now()}))}catch(e){}return r.u}).catch(()=>{delete covMem[i];return "none"}))}
-function fetchCover(i){if(covMan[i])return Promise.resolve("covers/"+i+".jpg");let c=null;try{c=JSON.parse(localStorage.getItem(covKey(i))||"null")}catch(e){}
+function fetchCover(i){try{const m=JSON.parse(localStorage.getItem(covKey(i))||"null");if(m&&m.k=="user")return Promise.resolve(m.u)}catch(e){}if(covMan[i])return Promise.resolve("covers/"+i+".jpg");let c=null;try{c=JSON.parse(localStorage.getItem(covKey(i))||"null")}catch(e){}
 if(c&&c.u){if(c.k!="album"&&Date.now()-(c.t||0)>=6048e5)setTimeout(()=>lookupCover(i),8000);return Promise.resolve(c.u)}
 return manP.then(()=>covMan[i]?"covers/"+i+".jpg":lookupCover(i))}
 const sizeUrl=(u,px)=>u.replace(/\/\d+x\d+-\d{6}-\d+-/,"/"+px+"x"+px+"-000000-80-");
@@ -1097,6 +1097,9 @@ const bCard=cardHtml;cardHtml=function(i,r,mini,n){const h=bCard(i,r,mini,n),q=r
  const b=RM(q)[i]?S.bd&&S.bd[k]:S.pb&&S.pb[k];return b?h.replace(/^(\s*<div[^>]*>)/,"$1"+badgeHtml(b)):h};
 /* alle 3 Stunden bei jedem Artist nach neuen Releases schauen */
 let newRun=false;
+function relPopup(){if(document.getElementById("relpop"))return;const d=document.createElement("div");d.id="relpop";d.style.cssText="position:fixed;inset:0;z-index:99998;background:#000b;display:flex;align-items:center;justify-content:center;padding:24px";
+ d.innerHTML='<div style="background:#22133d;border:1px solid #ffffff2e;border-radius:24px;padding:28px 24px;width:100%;max-width:320px;text-align:center;color:#fff"><h2 style="margin:0 0 18px;font:800 22px system-ui">New releases added!</h2><button class="btn" style="width:100%">Okay</button></div>';
+ d.querySelector("button").onclick=()=>d.remove();document.body.appendChild(d)}
 async function newSongs(){if(newRun||Date.now()-+localStorage.getItem("jb_newt")<108e5)return;newRun=true;
  try{await chkReady;let added=0,err=0;
   for(const ar of [...new Set(A.map(a=>a[4]))]){if(ar=="Arcane")continue;
@@ -1114,10 +1117,30 @@ async function newSongs(){if(newRun||Date.now()-+localStorage.getItem("jb_newt")
    }catch(e){if(++err>20)throw e}}
   if(added){saveChk();await xreq("readwrite",st=>st.put(XT.list,"list"));render()}
   localStorage.setItem("jb_newt",Date.now());
+  localStorage.setItem("jb_checked1","1");if(added)relPopup();
  }catch(e){}
  newRun=false}
+/* einmalig sofort pruefen, auch wenn gerade erst geprueft wurde */
+if(!localStorage.getItem("jb_checked1"))localStorage.removeItem("jb_newt");
 xReady.then(()=>{newSongs();setInterval(newSongs,600000)});</script>
-<script src="online.js?v=26"></script>
+<style>.card{touch-action:manipulation}</style>
+<script>/* 3x schnell auf ein Cover: neu suchen; jedes weitere Mal das naechste passende Cover */
+let tapI=null,tapN=0,tapT=0,covBusy=false;
+document.addEventListener("click",e=>{const c=e.target.closest&&e.target.closest(".card"),el=c&&c.querySelector(".cov[data-i]");if(!el||!e.target.closest(".cov"))return;
+ const i=+el.dataset.i,now=Date.now();tapN=i===tapI&&now-tapT<450?tapN+1:1;tapI=i;tapT=now;if(tapN==3){tapN=0;newCover(i)}},true);
+async function newCover(i){if(covBusy||!A[i])return;covBusy=true;toast("Checking cover...");
+ try{const a=A[i],ar=arcBy(a);
+  const d=await dzCall("https://api.deezer.com/search?q="+encodeURIComponent('artist:"'+ar+'" track:"'+a[0]+'"')+"&limit=50");
+  const list=[...new Set(((d&&d.data)||[]).filter(x=>isFirst(x,ar)&&sameTitle(x,a[0])).map(x=>x.album&&(x.album.cover_big||x.album.cover_medium)).filter(Boolean))];
+  if(a[4]=="Arcane"&&ARC[a[0]])list.unshift(ARC[a[0]].img);
+  let cur="";try{cur=JSON.parse(localStorage.getItem(covKey(i))||"null").u}catch(e){}
+  const u=list[(list.indexOf(cur)+1)%list.length];
+  if(!u||u==cur){toast("No other cover found");covBusy=false;return}
+  localStorage.setItem(covKey(i),JSON.stringify({u,k:"user",t:Date.now()}));covMem[i]=Promise.resolve(u);
+  document.querySelectorAll('.cov[data-i="'+i+'"]').forEach(loadCov);toast("Cover updated")
+ }catch(e){toast("Couldn't check the cover, try again")}
+ covBusy=false}</script>
+<script src="online.js?v=29"></script>
 <script>
 /* ---- Update-Pop-up: bei jedem Update die Zahl in <meta name="app-version"> und bei ?v= erhöhen ---- */
 (()=>{const cur=+document.querySelector('meta[name="app-version"]').content;let busy=false;

@@ -112,7 +112,7 @@ async function loadPlayers(force){
 }
 /* ganze Profilseite eines anderen Spielers */
 const media=new Map(), pl=n=>`<span data-pl="${esc2(n)}" style="text-decoration:underline;cursor:pointer">${disp(n)}</span>`;
-async function getMedia(n,k,sig){const id=n+"|"+k+"|"+sig;if(!media.has(id)){const data=await rpc("jb_media_get",{p_u:me.u,p_p:me.p,p_name:n,p_key:k});if(!data)throw 0;media.set(id,await(await fetch(data)).blob())}return media.get(id)}
+async function getMedia(n,k,sig){const id=n+"|"+k+"|"+sig;if(!media.has(id)){const bits=[];let i=0,p,type="";do{p=await rpc("jb_media_get",{p_u:me.u,p_p:me.p,p_name:n,p_key:k,p_part:i});if(!p)throw 0;let t=p.data;if(!i){const c=t.indexOf(",");type=t.slice(5,t.indexOf(";"));t=t.slice(c+1)}bits.push(Uint8Array.from(atob(t),x=>x.charCodeAt(0)));i++}while(i<p.parts);media.set(id,new Blob(bits,{type}))}return media.get(id)}
 async function profile(n){
  if(n==me.u)return;
  if(!(players||[]).some(x=>x.name==n))await loadPlayers(true);
@@ -139,18 +139,20 @@ async function profile(n){
  el.querySelectorAll("[data-pc]").forEach(w=>video(w,cards[+w.dataset.pc]));
 }
 /* eigenes Profilbild, Banner und Showcase-Videos fuer andere hochladen */
-let remote=null,remoteUser="",upBusy=false,upLast=0;const skipped=new Set();
+let remote=null,remoteUser="",upBusy=false,upLast=0;
 async function syncMedia(){
  if(upBusy||Date.now()-upLast<15000)return;upBusy=true;upLast=Date.now();
  try{await vidReady;
   if(!remote||remoteUser!=me.u){remote=await rpc("jb_media_list",{p_u:me.u,p_p:me.p,p_name:me.u});remoteUser=me.u}
   const keys=["pfp","bnr",...(S.prof.show||[]).filter(v=>v!=null).map(String)].filter(k=>VS[k]);
-  for(const m of[...remote])if(!keys.includes(m.key)){await rpc("jb_media_set",{p_u:me.u,p_p:me.p,p_key:m.key,p_sig:"",p_data:null});remote.splice(remote.indexOf(m),1)}
+  for(const m of[...remote])if(!keys.includes(m.key)){await rpc("jb_media_set",{p_u:me.u,p_p:me.p,p_key:m.key,p_sig:"",p_part:0,p_parts:0,p_data:null});remote.splice(remote.indexOf(m),1)}
   for(const k of keys){const b=await vidGet(k);if(!b)continue;const sig=b.size+"-"+b.type;if(remote.some(m=>m.key==k&&m.sig==sig))continue;
-   if(b.size>3000000){if(!skipped.has(k+sig)){skipped.add(k+sig);toast("A video or picture is over 3 MB, others can't see it")}continue}
-   const data=await new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(b)});
-   await rpc("jb_media_set",{p_u:me.u,p_p:me.p,p_key:k,p_sig:sig,p_data:data});remote=remote.filter(m=>m.key!=k);remote.push({key:k,sig})}
- }catch(e){}
+   const L=1050000,parts=Math.ceil(b.size/L); // durch 3 teilbar, damit die Base64-Teile zusammenpassen
+   for(let i=0;i<parts;i++){const url=await new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(b.slice(i*L,(i+1)*L))});
+    const data=(i?"":"data:"+b.type+";base64,")+url.slice(url.indexOf(",")+1);
+    await rpc("jb_media_set",{p_u:me.u,p_p:me.p,p_key:k,p_sig:sig,p_part:i,p_parts:parts,p_data:data})}
+   remote=remote.filter(m=>m.key!=k);remote.push({key:k,sig})}
+ }catch(e){if(/storage is full/.test(e.message))toast(e.message)}
  upBusy=false}
 document.addEventListener("input",ev=>{if(ev.target.id=="mq"){mq=ev.target.value;paint()}});
 document.addEventListener("change",ev=>{if(ev.target.id=="mf2"){mf=ev.target.value;paint();if(mf=="user")loadPlayers(true)}});

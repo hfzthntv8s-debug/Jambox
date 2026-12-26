@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="app-version" content="10"><title>Jambox</title>
+<meta name="app-version" content="11"><title>Jambox</title>
 <meta name="claude:search" content="Jambox is a music card collecting game. Open genre boxes and collect artists as Base or Epic cards, merge songs in quests, and customize a profile with banner, bio and showcase. Dark design with green accents, similar to a music collecting app.">
 <meta name="theme-color" content="#150c26">
 <meta name="description" content="Jambox - a music card collecting game">
@@ -475,7 +475,7 @@ html.nos body{padding-bottom:0}
 <div class="top"><div class="logo" onclick="adminTap()">JAM<b>BOX</b></div><div style="display:flex;gap:6px"><div class="pill" id="stars" onclick="shopOpen()" style="cursor:pointer">⭐ 0</div><div class="pill" id="coins"></div><div class="pill" id="lvl"></div></div></div>
 <div class="wrap" id="main"></div>
 <nav id="nav"></nav>
-<script src="songs-extra.js?v=10"></script>
+<script src="songs-extra.js?v=11"></script>
 <script>
 const A0=[["Luna Vex","Pop","🌙","#6a3de8"],["Nova Rae","Pop","✨","#e83d8c"],["Kiro","Hip Hop","🎤","#d98a1c"],["DJ Pixel","Electro","🎧","#1c9bd9"],["Mara Bell","Soul","🔔","#b8326a"],["Echo Drift","Indie","🌊","#1c8c7a"],["Sunny Kay","Pop","☀️","#d9b41c"],["Vela","R&B","🪐","#5a3de8"],["Neon Harbor","Synthwave","🌃","#3d5ae8"],["Tia Moon","Folk","🌿","#3a9c3a"],["Rook","Rock","🎸","#9c3a3a"],["Aya Sol","Jazz","🎷","#8c5a1c"],["Bex","Hip Hop","🔥","#c2561c"],["Volt","Electro","⚡","#1cd9c2"],["Ivy Lane","Indie","🍃","#4a8c5a"],["Sol Marek","Soul","🕯️","#a83a5a"],["Cass","Rock","🤘","#6a6a6a"],["Dex","R&B","💫","#4a3a9c"],["Fern","Folk","🍂","#9c6a2a"],["Blue Quill","Jazz","🎺","#2a5a9c"],["Chrome","Synthwave","🕶️","#9c2a9c"]];
 const L0={Pop:"Taylor Swift|Ariana Grande|Billie Eilish|Dua Lipa|Olivia Rodrigo|Sabrina Carpenter|Ed Sheeran|Harry Styles|Lady Gaga|Justin Bieber","Hip Hop":"Drake|Kendrick Lamar|Travis Scott|Eminem|J. Cole|Tyler, the Creator|Post Malone|Future|21 Savage|Nicki Minaj",Electro:"Calvin Harris|David Guetta|Martin Garrix|Avicii|Marshmello|The Chainsmokers|Daft Punk|Skrillex|Tiësto|Zedd",Soul:"Aretha Franklin|Stevie Wonder|Marvin Gaye|Amy Winehouse|Al Green|Otis Redding|Sam Cooke|Leon Bridges|Lauryn Hill|Alicia Keys",Indie:"Arctic Monkeys|Tame Impala|The Strokes|Mac DeMarco|Phoebe Bridgers|Mitski|Vampire Weekend|Florence + The Machine|Lana Del Rey|Arcade Fire","R&B":"The Weeknd|SZA|Frank Ocean|Beyoncé|Rihanna|Usher|Chris Brown|Summer Walker|Daniel Caesar|H.E.R.",Rock:"Queen|Nirvana|Foo Fighters|Metallica|Led Zeppelin|AC/DC|Linkin Park|Imagine Dragons|Red Hot Chili Peppers|Green Day",Jazz:"Miles Davis|John Coltrane|Louis Armstrong|Ella Fitzgerald|Billie Holiday|Duke Ellington|Nina Simone|Dave Brubeck|Chet Baker|Herbie Hancock"};
@@ -1056,7 +1056,7 @@ function mkPut(i,r,sale){const price=Math.floor(+document.getElementById("mkp").
 const mkRender0=render;render=function(...a){const x=mkRender0.apply(this,a),n=document.getElementById("nav");n.children[1].insertAdjacentHTML("beforebegin",`<button class="${tab=="m"?"on":""}" onclick="tab='m';render()"><span><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" style="vertical-align:middle"><path d="M4 10v10h16V10M3 9l2-5h14l2 5c0 3-4.500 3-4.500 0 0 3-4.500 3-4.500 0 0 3-4.500 3-4.500 0 0 3-4.500 3-4.500 0zM10 20v-5h4v5"/></svg></span>Trade</button>`);if(tab=="m")document.getElementById("main").innerHTML=mkPage();return x};
 render();
 </script>
-<script src="online.js?v=10"></script>
+<script src="online.js?v=11"></script>
 <script>
 /* ---- Update-Pop-up: bei jedem Update die Zahl in <meta name="app-version"> und bei ?v= erhöhen ---- */
 (()=>{const cur=+document.querySelector('meta[name="app-version"]').content;let busy=false;
@@ -1064,7 +1064,9 @@ async function check(){if(busy||document.getElementById("upd"))return;busy=true;
 try{const r=await fetch(location.pathname+"?check="+Date.now(),{cache:"no-store"});if(r.ok){const m=(await r.text()).match(/<meta name="app-version" content="(\d+)"/);if(m&&+m[1]>cur)show(+m[1])}}catch(e){}busy=false}
 function show(v){const d=document.createElement("div");d.id="upd";d.setAttribute("role","alertdialog");d.style.cssText="position:fixed;inset:0;z-index:100000;background:#000d;display:flex;align-items:center;justify-content:center;padding:24px";
 d.innerHTML='<div style="background:#1e1e1e;color:#fff;border-radius:24px;padding:24px;max-width:320px;width:100%;text-align:center"><h2 style="margin:0 0 8px">New update</h2><p style="color:#9a9a9a">Update Jambox to keep playing.</p><button class="btn">Update now</button></div>';
-d.querySelector("button").onclick=()=>location.replace(location.pathname+"?v="+v+location.hash);document.body.appendChild(d)}
+d.querySelector("button").onclick=()=>{try{localStorage.setItem("jb_upd",v)}catch(e){}location.replace(location.pathname+"?v="+v+location.hash)};document.body.appendChild(d)}
+/* auch nach frischem Laden: Pop-up bleibt, bis einmal auf Update getippt wurde (neue Spieler ausgenommen) */
+try{const ok=localStorage.getItem("jb_upd");if(ok===null&&!localStorage.getItem("sc2"))localStorage.setItem("jb_upd",cur);else if(+ok<cur)show(cur)}catch(e){}
 check();setInterval(check,60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)check()})})();
 </script>
 </body></html>

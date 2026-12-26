@@ -72,6 +72,10 @@ async function sync(){if(!me||busy||!CLOUD_URL)return;busy=true;try{
   if(!res.taken)d=res;else{d=await api("state");if(!srv().has(k)){const e=S.pend.find(([j,q])=>j==i&&q=="x");if(e)e[1]="b";changed=true}}}
  for(const[k,c]of srv()){const[r,i]=k.split(":");if(!bag(r)[i]&&!pending().has(k)){bag(r)[i]=1;changed=true}if(r=="e"&&S.n[i]!=c.n){S.n[i]=c.n;changed=true}}
  await tellSongs(d.cards);
+ try{const set=d.cards.map(c=>({song:sid(c.song),rar:c.rar,b:(S.bd&&S.bd[c.rar+":"+c.song])||null})).filter(c=>c.b);
+  const got=await rpc("jb_badges",{p_u:me.u,p_p:me.p,p_set:set});S.bd=S.bd||{};
+  for(const c of d.cards){const k=c.rar+":"+c.song,h=got.find(g=>g.rar==c.rar&&g.song==sid(c.song));const b=h?h.badge:null;
+   if((S.bd[k]||null)!=b){b?S.bd[k]=b:delete S.bd[k];changed=true}}}catch(e){}
  const pay=(await api("collect")).pay;if(pay){S.coins+=pay;changed=true;toast("+"+pay+" coins")}
  S.on=[...srv().keys()];setTaken(d.owned);const nw=JSON.stringify(d)!=JSON.stringify(D0);D0=d;if(changed)save();if(changed||(nw&&(tab=="m"||tab=="p")))render();if(nw)paintBox();loadPlayers()
 }catch(e){if(net)toast(e.message)}busy=false}
@@ -134,7 +138,7 @@ const paint=()=>{const el=document.getElementById("mres");if(el)el.innerHTML=res
 /* eigenes Profil veröffentlichen und alle Spieler laden (siehe market.sql) */
 async function loadPlayers(force){
  if(!me||!CLOUD_URL)return;const P=S.prof;
- const data={name:P.name,ac:P.ac,bn:P.bn,bio:P.bio,lvl:lvl(),show:(P.show||[]).filter(v=>v!=null).map(v=>{const x=typeof v=="string",a=A[x?+v.slice(1):v];const i=x?+v.slice(1):+v;return a?{t:a[0],a:a[4],r:x?"Exclusive":"Epic",i,n:x?0:S.n[i]||0}:null}).filter(Boolean)};
+ const data={name:P.name,ac:P.ac,bn:P.bn,bio:P.bio,lvl:lvl(),show:(P.show||[]).filter(v=>v!=null).map(v=>{const x=typeof v=="string",a=A[x?+v.slice(1):v];const i=x?+v.slice(1):+v;return a?{t:a[0],a:a[4],r:x?"Exclusive":"Epic",i,n:x?0:S.n[i]||0,bg:(S.bd&&S.bd[(x?"x":"e")+":"+i])||""}:null}).filter(Boolean)};
  syncMedia();
  const th=P.theme;if(th)data.th={id:th.id,t:th.t,a:th.a,img:th.img};
  const img=await thumb();if(img&&JSON.stringify(data).length+img.length<4500)data.img=img;
@@ -156,8 +160,8 @@ async function profile(n){
  const el=document.createElement("div");el.id="pfpage";el.style.cssText="position:fixed;inset:0;z-index:4;overflow-y:auto;background:#150c26;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
  const friend=D0&&D0.friends.includes(n),req=D0&&D0.requests.includes(n);
  /* Karten im Showcase: Song ueber Titel und Artist finden, falls die Nummer abweicht */
- const cards=(d.show||[]).map(c=>{const r=c.r=="Exclusive"?"x":"e",same=i=>A[i]&&A[i][0]==c.t&&A[i][4]==c.a;const i=same(c.i)?c.i:A.findIndex((_,k)=>same(k));return i<0?null:{i,r,n:+c.n||0,key:(r=="x"?"x":"")+c.i}}).filter(Boolean);
- const card=(c,mini)=>cardHtml(c.i,c.r,mini).replace(/<div class="num">#\d+<\/div>/,"").replace('<div class="cov"',(c.r=="e"&&c.n?`<div class="num">#${c.n}</div>`:"")+'<div class="cov"');
+ const cards=(d.show||[]).map(c=>{const r=c.r=="Exclusive"?"x":"e",same=i=>A[i]&&A[i][0]==c.t&&A[i][4]==c.a;const i=same(c.i)?c.i:A.findIndex((_,k)=>same(k));return i<0?null:{i,r,n:+c.n||0,bg:c.bg,key:(r=="x"?"x":"")+c.i}}).filter(Boolean);
+ const card=(c,mini)=>cardHtml(c.i,c.r,mini).replace(/<span class="jbb[^"]*">.*?<\/span>/,"").replace(/^(\s*<div[^>]*>)/,"$1"+badgeHtml(c.bg)).replace(/<div class="num">#\d+<\/div>/,"").replace('<div class="cov"',(c.r=="e"&&c.n?`<div class="num">#${c.n}</div>`:"")+'<div class="cov"');
  const th=d.th;
  el.innerHTML=`<div style="max-width:480px;margin:0 auto;padding:8px 16px 32px"><button class="qback" id="pfx" aria-label="Back">‹</button><div class="banner" id="pfb" style="margin-top:8px;background:${BN[+d.bn]||BN[0]}"></div><div class="av" id="pfa" style="background:${ac}">${esc2((d.name||n).charAt(0).toUpperCase())}</div><h2 style="margin:8px 4px 0">${esc2(d.name||n)}</h2><p style="color:var(--mu);margin:2px 4px">@${esc2(n)} · Lv. ${+d.lvl||1}</p><p style="margin:8px 4px">${esc2(d.bio||"")}</p>${th?`<div class="sec" style="display:flex;align-items:center;gap:12px;margin:12px 0">${/^https:\/\//.test(th.img)?`<img src="${esc2(th.img)}" alt="" style="width:56px;height:56px;border-radius:10px">`:""}<div style="flex:1;min-width:0"><div style="font-size:12px;color:var(--mu)">Theme song</div><b>${esc2(th.t)}</b><div style="font-size:13px">${esc2(th.a)}</div></div><button class="qadd on" id="pfplay" aria-label="Play preview">▶</button></div>`:""}<h3>Showcase</h3>${cards.length?`<div class="sc">${cards.map((c,k)=>`<div data-pc="${k}">${card(c,true)}</div>`).join("")}</div>`:empty("Nothing here yet.")}${friend?'<button class="btn" disabled>Friends</button>':`<button class="btn" data-f="${esc2(n)}">${req?"Accept request":"Add friend"}</button>`}</div>`;
  /* eigene Videos nicht auf fremde Karten legen */

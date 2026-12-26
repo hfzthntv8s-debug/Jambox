@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="color-scheme" content="dark"><style>#splash{position:fixed;inset:-60px;z-index:100001;background:#1c1c1e}</style>
-<meta name="app-version" content="25"><title>Jambox</title>
+<meta name="app-version" content="26"><title>Jambox</title>
 <meta name="claude:search" content="Jambox is a music card collecting game. Open genre boxes and collect artists as Base or Epic cards, merge songs in quests, and customize a profile with banner, bio and showcase. Dark design with green accents, similar to a music collecting app.">
 <meta name="theme-color" content="#150c26">
 <meta name="description" content="Jambox - a music card collecting game">
@@ -478,7 +478,7 @@ html.nos body{padding-bottom:0}
 <div class="top"><div class="logo" onclick="adminTap()">JAM<b>BOX</b></div><div style="display:flex;gap:6px"><div class="pill" id="stars" onclick="shopOpen()" style="cursor:pointer">⭐ 0</div><div class="pill" id="coins"></div><div class="pill" id="lvl"></div></div></div>
 <div class="wrap" id="main"></div>
 <nav id="nav"></nav>
-<script src="songs-extra.js?v=25"></script>
+<script src="songs-extra.js?v=26"></script>
 <script>
 const A0=[["Luna Vex","Pop","🌙","#6a3de8"],["Nova Rae","Pop","✨","#e83d8c"],["Kiro","Hip Hop","🎤","#d98a1c"],["DJ Pixel","Electro","🎧","#1c9bd9"],["Mara Bell","Soul","🔔","#b8326a"],["Echo Drift","Indie","🌊","#1c8c7a"],["Sunny Kay","Pop","☀️","#d9b41c"],["Vela","R&B","🪐","#5a3de8"],["Neon Harbor","Synthwave","🌃","#3d5ae8"],["Tia Moon","Folk","🌿","#3a9c3a"],["Rook","Rock","🎸","#9c3a3a"],["Aya Sol","Jazz","🎷","#8c5a1c"],["Bex","Hip Hop","🔥","#c2561c"],["Volt","Electro","⚡","#1cd9c2"],["Ivy Lane","Indie","🍃","#4a8c5a"],["Sol Marek","Soul","🕯️","#a83a5a"],["Cass","Rock","🤘","#6a6a6a"],["Dex","R&B","💫","#4a3a9c"],["Fern","Folk","🍂","#9c6a2a"],["Blue Quill","Jazz","🎺","#2a5a9c"],["Chrome","Synthwave","🕶️","#9c2a9c"]];
 const L0={Pop:"Taylor Swift|Ariana Grande|Billie Eilish|Dua Lipa|Olivia Rodrigo|Sabrina Carpenter|Ed Sheeran|Harry Styles|Lady Gaga|Justin Bieber","Hip Hop":"Drake|Kendrick Lamar|Travis Scott|Eminem|J. Cole|Tyler, the Creator|Post Malone|Future|21 Savage|Nicki Minaj",Electro:"Calvin Harris|David Guetta|Martin Garrix|Avicii|Marshmello|The Chainsmokers|Daft Punk|Skrillex|Tiësto|Zedd",Soul:"Aretha Franklin|Stevie Wonder|Marvin Gaye|Amy Winehouse|Al Green|Otis Redding|Sam Cooke|Leon Bridges|Lauryn Hill|Alicia Keys",Indie:"Arctic Monkeys|Tame Impala|The Strokes|Mac DeMarco|Phoebe Bridgers|Mitski|Vampire Weekend|Florence + The Machine|Lana Del Rey|Arcade Fire","R&B":"The Weeknd|SZA|Frank Ocean|Beyoncé|Rihanna|Usher|Chris Brown|Summer Walker|Daniel Caesar|H.E.R.",Rock:"Queen|Nirvana|Foo Fighters|Metallica|Led Zeppelin|AC/DC|Linkin Park|Imagine Dragons|Red Hot Chili Peppers|Green Day",Jazz:"Miles Davis|John Coltrane|Louis Armstrong|Ella Fitzgerald|Billie Holiday|Duke Ellington|Nina Simone|Dave Brubeck|Chet Baker|Herbie Hancock"};
@@ -1082,7 +1082,42 @@ xReady.then(arcImport);
 /* alle noch ungeprueften Songs im Hintergrund pruefen, nach Abbruch spaeter weiter */
 let origRun=false;async function runOrig(){if(origRun)return;origRun=true;try{await checkOrig()}catch(e){}origRun=false}
 xReady.then(()=>{runOrig();setInterval(runOrig,300000)});</script>
-<script src="online.js?v=25"></script>
+<style>.jbb{position:absolute;right:8px;bottom:8px;z-index:6;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font:900 13px/1.05 system-ui;color:#000;border:3px solid #fff;box-shadow:0 3px 8px #0009;transform:rotate(-14deg);pointer-events:none}.jbb.day1{background:#ffe14a}.jbb.week1{background:#5ee6ff}.mini .jbb{right:4px;bottom:4px;width:34px;height:34px;font-size:8px;border-width:2px}</style>
+<script>/* Neue Songs: automatisch hinzufuegen + Day1/Week1-Sticker */
+let REL={};try{REL=JSON.parse(localStorage.getItem("jb_rel")||"{}")}catch(e){}
+const relKey=(ar,t)=>xnorm(ar)+"|"+xnorm(t);
+const daysOld=d=>Math.floor((Date.now()-new Date(d+"T00:00:00"))/864e5);
+function badgeNow(i){const d=A[i]&&REL[relKey(A[i][4],A[i][0])];if(!d)return "";const n=daysOld(d);return n<0||n>6?"":n==0?"day1":"week1"}
+const badgeHtml=b=>b=="day1"?'<span class="jbb day1">DAY<br>1</span>':b=="week1"?'<span class="jbb week1">WEEK<br>1</span>':"";
+const bGive=give;give=function(i,r){r=r===true?"e":r||"b";const had=!!RM(r)[i],ok=bGive(i,r);
+ if(!had&&ok){const k=r+":"+i,b=(S.pb&&S.pb[k])||badgeNow(i);S.bd=S.bd||{};b?S.bd[k]=b:delete S.bd[k];if(S.pb)delete S.pb[k]}return ok};
+/* Karten in der Box: Sticker gilt ab dem Ziehen, nicht erst ab Collect */
+const bPend=showPend;showPend=function(...x){S.pb=S.pb||{};(S.pend||[]).forEach(([i,r])=>{r=r===true?"e":r||"b";const k=r+":"+i;if(!RM(r)[i]&&!S.pb[k]){const b=badgeNow(i);if(b)S.pb[k]=b}});return bPend.apply(this,x)};
+const bCard=cardHtml;cardHtml=function(i,r,mini,n){const h=bCard(i,r,mini,n),q=r===true?"e":r||"b",k=q+":"+i;
+ const b=RM(q)[i]?S.bd&&S.bd[k]:S.pb&&S.pb[k];return b?h.replace(/^(\s*<div[^>]*>)/,"$1"+badgeHtml(b)):h};
+/* alle 3 Stunden bei jedem Artist nach neuen Releases schauen */
+let newRun=false;
+async function newSongs(){if(newRun||Date.now()-+localStorage.getItem("jb_newt")<108e5)return;newRun=true;
+ try{await chkReady;let added=0,err=0;
+  for(const ar of [...new Set(A.map(a=>a[4]))]){if(ar=="Arcane")continue;
+   try{const low=ar.toLowerCase();const f=await dzCall("https://api.deezer.com/search/artist?q="+encodeURIComponent(ar)+"&limit=10");
+    const m=((f&&f.data)||[]).filter(x=>x.name.toLowerCase()==low).sort((a,b)=>b.nb_fan-a.nb_fan)[0];if(!m)continue;
+    const al=((await dzCall("https://api.deezer.com/artist/"+m.id+"/albums?limit=300"))||{}).data||[];
+    const fresh=al.filter(x=>x.release_date&&daysOld(x.release_date)>=0&&daysOld(x.release_date)<=30);if(!fresh.length)continue;
+    const tracks=async x=>(((await dzCall("https://api.deezer.com/album/"+x.id+"/tracks?limit=100"))||{}).data||[]).filter(t=>t.artist&&t.artist.id===m.id&&!xbad.test(xExtra(t.title))&&!notOrig.test(xExtra(t.title)));
+    /* schon frueher erschienene Titel (z.B. auf Deluxe-Alben) sind nicht neu */
+    const old=new Set();for(const x of al.filter(x=>!fresh.includes(x)))for(const t of await tracks(x))old.add(xnorm(t.title));
+    for(const x of fresh.sort((a,b)=>a.release_date.localeCompare(b.release_date)))for(const t of await tracks(x)){
+     if(old.has(xnorm(t.title)))continue;const k=relKey(ar,t.title);if(!REL[k])REL[k]=x.release_date;
+     CHK[ar+"|"+t.title]=1;if(xpush(ar,t.title)){XT.list.push([ar,t.title]);added++}}
+    localStorage.setItem("jb_rel",JSON.stringify(REL));
+   }catch(e){if(++err>20)throw e}}
+  if(added){saveChk();await xreq("readwrite",st=>st.put(XT.list,"list"));render()}
+  localStorage.setItem("jb_newt",Date.now());
+ }catch(e){}
+ newRun=false}
+xReady.then(()=>{newSongs();setInterval(newSongs,600000)});</script>
+<script src="online.js?v=26"></script>
 <script>
 /* ---- Update-Pop-up: bei jedem Update die Zahl in <meta name="app-version"> und bei ?v= erhöhen ---- */
 (()=>{const cur=+document.querySelector('meta[name="app-version"]').content;let busy=false;

@@ -203,7 +203,7 @@ const ed0=edPage;edPage=function(){const h=ed0();if(!me)return h;
 mkAdd=function(){if(!CLOUD_URL)return add0()};
 /* Artist-Seite aus der Artist-Shiny-Box: Top 5 + welche Epics/Exclusives schon gezogen sind */
 const AP_CLICK=`onclick="event.stopPropagation();artistPage(this.closest('[data-n]').dataset.n)"`;
-const rows0=asRows;asRows=()=>rows0().replace(/<div class="qav"/g,`<div ${AP_CLICK} class="qav"`).replace(/<div><b>/g,`<div ${AP_CLICK}><b>`);
+const rows0=asRows;asRows=()=>rows0().replace(/<div class="qav"/g,`<div ${AP_CLICK} class="qav"`);
 const nums=a=>{a.sort((x,y)=>x-y);return a.length>2&&a.every((v,i)=>v==a[0]+i)?"#"+a[0]+"–#"+a[a.length-1]:a.map(v=>"#"+v).join(", ")};
 window.artistPage=async function(ar){
  if(!me)return toast("Log in first");

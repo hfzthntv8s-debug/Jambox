@@ -140,7 +140,7 @@ async function loadPlayers(force){
  if(!me||!CLOUD_URL)return;const P=S.prof;
  const data={name:P.name,ac:P.ac,bn:P.bn,bio:P.bio,lvl:lvl(),show:(P.show||[]).filter(v=>v!=null).map(v=>{const x=typeof v=="string",a=A[x?+v.slice(1):v];const i=x?+v.slice(1):+v;return a?{t:a[0],a:a[4],r:x?"Exclusive":"Epic",i,n:x?0:S.n[i]||0,bg:(S.bd&&S.bd[(x?"x":"e")+":"+i])||""}:null}).filter(Boolean)};
  syncMedia();
- const th=P.theme;if(th)data.th={id:th.id,t:th.t,a:th.a,img:th.img};
+ const th=P.theme;if(th)data.th={id:th.id,t:th.t,a:th.a,img:th.img,r:th.r,vinyl:th.vinyl};
  const img=await thumb();if(img&&JSON.stringify(data).length+img.length<4500)data.img=img;
  const j=JSON.stringify(data);if(!force&&j==pdata&&Date.now()-plast<60000)return;pdata=j;plast=Date.now();
  const names=()=>JSON.stringify((players||[]).map(x=>[x.name,x.data.name])),before=names();
@@ -163,7 +163,7 @@ async function profile(n){
  const cards=(d.show||[]).map(c=>{const r=c.r=="Exclusive"?"x":"e",same=i=>A[i]&&A[i][0]==c.t&&A[i][4]==c.a;const i=same(c.i)?c.i:A.findIndex((_,k)=>same(k));return i<0?null:{i,r,n:+c.n||0,bg:c.bg,key:(r=="x"?"x":"")+c.i}}).filter(Boolean);
  const card=(c,mini)=>cardHtml(c.i,c.r,mini).replace(/<span class="jbb[^>]*>.*?<\/span>/,"").replace(/^(\s*<div[^>]*>)/,"$1"+badgeHtml(c.bg,c.i)).replace(/<div class="num">#\d+<\/div>/,"").replace('<div class="cov"',(c.r=="e"&&c.n?`<div class="num">#${c.n}</div>`:"")+'<div class="cov"');
  const th=d.th;
- el.innerHTML=`<div style="max-width:480px;margin:0 auto;padding:8px 16px 32px"><button class="qback" id="pfx" aria-label="Back">‹</button><div class="banner" id="pfb" style="margin-top:8px;background:${BN[+d.bn]||BN[0]}"></div><div class="av" id="pfa" style="background:${ac}">${esc2((d.name||n).charAt(0).toUpperCase())}</div><h2 style="margin:8px 4px 0">${esc2(d.name||n)}</h2><p style="color:var(--mu);margin:2px 4px">@${esc2(n)} · Lv. ${+d.lvl||1}</p><p style="margin:8px 4px">${esc2(d.bio||"")}</p>${th?`<div class="sec" style="display:flex;align-items:center;gap:12px;margin:12px 0">${/^https:\/\//.test(th.img)?`<img src="${esc2(th.img)}" alt="" style="width:56px;height:56px;border-radius:10px">`:""}<div style="flex:1;min-width:0"><div style="font-size:12px;color:var(--mu)">Theme song</div><b>${esc2(th.t)}</b><div style="font-size:13px">${esc2(th.a)}</div></div><button class="qadd on" id="pfplay" aria-label="Play preview">▶</button></div>`:""}<h3>Showcase</h3>${cards.length?`<div class="sc">${cards.map((c,k)=>`<div data-pc="${k}">${card(c,true)}</div>`).join("")}</div>`:empty("Nothing here yet.")}${friend?'<button class="btn" disabled>Friends</button>':`<button class="btn" data-f="${esc2(n)}">${req?"Accept request":"Add friend"}</button>`}</div>`;
+ el.innerHTML=`<div style="max-width:480px;margin:0 auto;padding:8px 16px 32px"><button class="qback" id="pfx" aria-label="Back">‹</button><div class="banner" id="pfb" style="margin-top:8px;background:${BN[+d.bn]||BN[0]}"></div><div class="av" id="pfa" style="background:${ac}">${esc2((d.name||n).charAt(0).toUpperCase())}</div>${th?`<div style="height:0;position:relative;z-index:2"><div style="position:absolute;top:-34px;right:0;display:flex;align-items:center;gap:8px;box-sizing:border-box;width:190px;min-height:52px;padding:7px 10px 7px 12px;border-radius:20px;background:#ffffff14;font-size:12px;font-weight:700;color:#fff">${/^https:\/\//.test(th.img)?`<img src="${esc2(th.img)}" alt="" style="width:26px;height:26px;border-radius:13px;flex:none">`:""}<div style="flex:1;min-width:0"><div style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${esc2(th.t)}</div>${({b:"Base",t:"Shiny",e:"Epic",x:"Exclusive",v:"Vinyl"})[th.r]?`<span style="display:inline-block;margin-top:2px;padding:1px 8px;border-radius:99px;background:#d9b3ff;color:#150c26;font-size:11px">${({b:"Base",t:"Shiny",e:"Epic",x:"Exclusive",v:"Vinyl"})[th.r]}</span>`:""}</div><button class="qadd on" id="pfplay" aria-label="Play preview" style="width:26px;height:26px;min-width:26px;padding:0;font-size:11px;flex:none">▶</button></div></div>`:""}<h2 style="margin:8px 4px 0">${esc2(d.name||n)}</h2><p style="color:var(--mu);margin:2px 4px">@${esc2(n)} · Lv. ${+d.lvl||1}</p><p style="margin:8px 4px">${esc2(d.bio||"")}</p><h3>Showcase</h3>${cards.length?`<div class="sc">${cards.map((c,k)=>`<div data-pc="${k}">${card(c,true)}</div>`).join("")}</div>`:empty("Nothing here yet.")}${friend?'<button class="btn" disabled>Friends</button>':`<button class="btn" data-f="${esc2(n)}">${req?"Accept request":"Add friend"}</button>`}</div>`;
  /* eigene Videos nicht auf fremde Karten legen */
  const mine=root=>root.querySelectorAll(".card").forEach(c=>c.dataset.v="1");
  document.body.appendChild(el);mine(el);
@@ -201,6 +201,27 @@ const r0=render;render=function(...a){const e=document.activeElement,had=e&&e.id
 const ed0=edPage;edPage=function(){const h=ed0();if(!me)return h;
  return h+`<button class="btn s" id="mren">Change username</button><button class="btn s" id="mout">Log out</button>`};
 mkAdd=function(){if(!CLOUD_URL)return add0()};
+/* Artist-Seite aus der Artist-Shiny-Box: Top 5 + welche Epics/Exclusives schon gezogen sind */
+const AP_CLICK=`onclick="event.stopPropagation();artistPage(this.closest('[data-n]').dataset.n)"`;
+const rows0=asRows;asRows=()=>rows0().replace(/<div class="qav"/g,`<div ${AP_CLICK} class="qav"`).replace(/<div><b>/g,`<div ${AP_CLICK}><b>`);
+const nums=a=>{a.sort((x,y)=>x-y);return a.length>2&&a.every((v,i)=>v==a[0]+i)?"#"+a[0]+"–#"+a[a.length-1]:a.map(v=>"#"+v).join(", ")};
+window.artistPage=async function(ar){
+ if(!me)return toast("Log in first");
+ document.getElementById("artpage")?.remove();
+ const el=document.createElement("div");el.id="artpage";el.style.cssText="position:fixed;inset:0;z-index:40;overflow-y:auto;background:#150c26;color:#fff;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
+ el.innerHTML=`<div style="max-width:480px;margin:0 auto;padding:8px 16px 32px"><button class="qback" id="apx" aria-label="Back">‹</button><div style="text-align:center"><div class="qav" data-ar="${esc(ar)}" style="width:110px;height:110px;margin:0 auto 10px;font-size:40px">${esc2(ar.charAt(0))}</div><h2 style="margin:0">${esc2(ar)}</h2></div><div id="apb">${empty("Loading...")}</div></div>`;
+ el.querySelector("#apx").onclick=()=>el.remove();document.body.appendChild(el);
+ const ids=aSongs(ar),box="background:#ffffff12;border-radius:12px;padding:10px 12px;margin-bottom:8px",line="display:flex;justify-content:space-between;gap:8px;padding-top:5px;margin-top:5px;border-top:1px solid #ffffff14";
+ let r;try{await flushBoxes();r=await rpc("jb_artist",{p_u:me.u,p_p:me.p,p_artist:ar,p_songs:ids.map(sid)})}catch(e){el.querySelector("#apb").innerHTML=empty("Couldn't load, try again.");return}
+ const yes=t=>`<span style="color:#7dffa6">✓ ${t}</span>`,no='<span style="color:#8d7fae">Not pulled</span>';
+ el.querySelector("#apb").innerHTML=`<h3>Top 5 – boxes opened</h3>${r.top.map((t,k)=>`<div style="${box};display:flex;justify-content:space-between"><span>${k+1}. ${disp(t.name)}</span><span>${+t.n} ${t.n==1?"box":"boxes"}</span></div>`).join("")||empty("No boxes opened yet.")}<h3>All songs</h3>`+ids.map(i=>{const id=sid(i),c=r.cards.filter(c=>c.song==id),e=c.filter(c=>c.rar=="e").map(c=>+c.n),x=c.some(c=>c.rar=="x");return `<div style="${box}"><b>${esc2(A[i][0])}</b><div style="${line}"><span style="color:#c77dff">Epic</span>${e.length?yes(nums(e)):no}</div><div style="${line}"><span style="color:#ffd23f">Exclusive</span>${x?yes("1/1"):no}</div></div>`}).join("");
+};
+/* geoeffnete Boxen zaehlen; ohne Netz spaeter nachholen */
+let boxBusy=false;
+async function flushBoxes(){if(boxBusy||!me)return;boxBusy=true;
+ try{let q=JSON.parse(localStorage.getItem("jb_boxq")||"[]");while(q.length){await rpc("jb_box",{p_u:me.u,p_p:me.p,p_artist:q[0]});q=JSON.parse(localStorage.getItem("jb_boxq")||"[]").slice(1);localStorage.setItem("jb_boxq",JSON.stringify(q))}}catch(e){}
+ boxBusy=false}
+const go0=asGo;asGo=function(){const n=AS.sel,before=S.st;go0();if(n&&S.st<before){const q=JSON.parse(localStorage.getItem("jb_boxq")||"[]");q.push(n);localStorage.setItem("jb_boxq",JSON.stringify(q));flushBoxes()}};
 /* Friends-Knopf oben rechts im Profil (statt Coins, Sterne, Level) */
 document.head.insertAdjacentHTML("beforeend","<style>#frb{display:none;align-items:center;gap:6px;cursor:pointer;border:0;color:#fff;font:700 14px system-ui}.prof #frb{display:flex}.prof #stars,.prof #coins,.prof #lvl{display:none}.prof .top{padding-top:8px;padding-bottom:6px}</style>");
 const frb=document.createElement("button");frb.className="pill";frb.id="frb";

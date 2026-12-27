@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="color-scheme" content="dark"><style>#splash{position:fixed;inset:-60px;z-index:100001;background:#1c1c1e}</style>
-<meta name="app-version" content="36"><title>Jambox</title>
+<meta name="app-version" content="38"><title>Jambox</title>
 <meta name="claude:search" content="Jambox is a music card collecting game. Open genre boxes and collect artists as Base or Epic cards, merge songs in quests, and customize a profile with banner, bio and showcase. Dark design with green accents, similar to a music collecting app.">
 <meta name="theme-color" content="#150c26">
 <meta name="description" content="Jambox - a music card collecting game">
@@ -478,7 +478,7 @@ html.nos body{padding-bottom:0}
 <div class="top"><div class="logo" onclick="adminTap()">JAM<b>BOX</b></div><div style="display:flex;gap:6px"><div class="pill" id="stars" onclick="shopOpen()" style="cursor:pointer">⭐ 0</div><div class="pill" id="coins"></div><div class="pill" id="lvl"></div></div></div>
 <div class="wrap" id="main"></div>
 <nav id="nav"></nav>
-<script src="songs-extra.js?v=36"></script>
+<script src="songs-extra.js?v=38"></script>
 <script>
 const A0=[["Luna Vex","Pop","🌙","#6a3de8"],["Nova Rae","Pop","✨","#e83d8c"],["Kiro","Hip Hop","🎤","#d98a1c"],["DJ Pixel","Electro","🎧","#1c9bd9"],["Mara Bell","Soul","🔔","#b8326a"],["Echo Drift","Indie","🌊","#1c8c7a"],["Sunny Kay","Pop","☀️","#d9b41c"],["Vela","R&B","🪐","#5a3de8"],["Neon Harbor","Synthwave","🌃","#3d5ae8"],["Tia Moon","Folk","🌿","#3a9c3a"],["Rook","Rock","🎸","#9c3a3a"],["Aya Sol","Jazz","🎷","#8c5a1c"],["Bex","Hip Hop","🔥","#c2561c"],["Volt","Electro","⚡","#1cd9c2"],["Ivy Lane","Indie","🍃","#4a8c5a"],["Sol Marek","Soul","🕯️","#a83a5a"],["Cass","Rock","🤘","#6a6a6a"],["Dex","R&B","💫","#4a3a9c"],["Fern","Folk","🍂","#9c6a2a"],["Blue Quill","Jazz","🎺","#2a5a9c"],["Chrome","Synthwave","🕶️","#9c2a9c"]];
 const L0={Pop:"Taylor Swift|Ariana Grande|Billie Eilish|Dua Lipa|Olivia Rodrigo|Sabrina Carpenter|Ed Sheeran|Harry Styles|Lady Gaga|Justin Bieber","Hip Hop":"Drake|Kendrick Lamar|Travis Scott|Eminem|J. Cole|Tyler, the Creator|Post Malone|Future|21 Savage|Nicki Minaj",Electro:"Calvin Harris|David Guetta|Martin Garrix|Avicii|Marshmello|The Chainsmokers|Daft Punk|Skrillex|Tiësto|Zedd",Soul:"Aretha Franklin|Stevie Wonder|Marvin Gaye|Amy Winehouse|Al Green|Otis Redding|Sam Cooke|Leon Bridges|Lauryn Hill|Alicia Keys",Indie:"Arctic Monkeys|Tame Impala|The Strokes|Mac DeMarco|Phoebe Bridgers|Mitski|Vampire Weekend|Florence + The Machine|Lana Del Rey|Arcade Fire","R&B":"The Weeknd|SZA|Frank Ocean|Beyoncé|Rihanna|Usher|Chris Brown|Summer Walker|Daniel Caesar|H.E.R.",Rock:"Queen|Nirvana|Foo Fighters|Metallica|Led Zeppelin|AC/DC|Linkin Park|Imagine Dragons|Red Hot Chili Peppers|Green Day",Jazz:"Miles Davis|John Coltrane|Louis Armstrong|Ella Fitzgerald|Billie Holiday|Duke Ellington|Nina Simone|Dave Brubeck|Chet Baker|Herbie Hancock"};
@@ -1082,17 +1082,13 @@ xReady.then(arcImport);
 /* alle noch ungeprueften Songs im Hintergrund pruefen, nach Abbruch spaeter weiter */
 let origRun=false;async function runOrig(){if(origRun)return;origRun=true;try{await checkOrig()}catch(e){}origRun=false}
 xReady.then(()=>{runOrig();setInterval(runOrig,300000)});</script>
-<style>.card:has(>.jbb){overflow:visible!important}.jbb{position:absolute;right:-18px;bottom:-18px;z-index:6;width:62px;height:62px;pointer-events:none;clip-path:polygon(50% 0,63% 18%,85% 15%,82% 37%,100% 50%,82% 63%,85% 85%,63% 82%,50% 100%,37% 82%,15% 85%,18% 63%,0 50%,18% 37%,15% 15%,37% 18%);background:linear-gradient(115deg,var(--d),var(--k) 30%,#fff 45%,var(--k) 60%,var(--d));background-size:300% 100%;animation:jbsh 2.8s linear infinite}.jbb::before{content:"";position:absolute;inset:4px;background:#10081f var(--img,none) center/cover;clip-path:polygon(50% 0,63% 18%,85% 15%,82% 37%,100% 50%,82% 63%,85% 85%,63% 82%,50% 100%,37% 82%,15% 85%,18% 63%,0 50%,18% 37%,15% 15%,37% 18%)}.jbb.day1{--k:#ffd23f;--d:#a8740a}.jbb.week1{--k:#d8dee9;--d:#737d8c}.mini .jbb{right:-10px;bottom:-10px;width:42px;height:42px}.mini .jbb::before{inset:3px}@keyframes jbsh{from{background-position:100% 0}to{background-position:-50% 0}}</style>
+<style>.card:has(>.jbb){overflow:visible!important}.jbb{position:absolute;right:20px;bottom:-15px;z-index:6;height:30px;box-sizing:border-box;padding:2px;border-radius:9px;pointer-events:none;background:linear-gradient(115deg,var(--d),var(--k) 30%,#fff 45%,var(--k) 60%,var(--d));background-size:300% 100%;animation:jbsh 2.8s linear infinite}.jbb b{display:flex;align-items:center;height:100%;padding:0 9px;border-radius:7px;background:#10081f;color:var(--k);font:900 13px/1 system-ui;white-space:nowrap}.jbb.day1{--k:#ffd23f;--d:#a8740a}.jbb.week1{--k:#d8dee9;--d:#737d8c}.mini .jbb{right:9px;bottom:-9px;height:18px;padding:1.5px;border-radius:6px}.mini .jbb b{padding:0 5px;font-size:8px;border-radius:5px}@keyframes jbsh{from{background-position:100% 0}to{background-position:-50% 0}}</style>
 <script>/* Neue Songs: automatisch hinzufuegen + Day1/Week1-Sticker */
 let REL={};try{REL=JSON.parse(localStorage.getItem("jb_rel")||"{}")}catch(e){}
 const relKey=(ar,t)=>xnorm(ar)+"|"+xnorm(t);
 const daysOld=d=>Math.floor((Date.now()-new Date(d+"T00:00:00"))/864e5);
 function badgeNow(i){const d=A[i]&&REL[relKey(A[i][4],A[i][0])];if(!d)return "";const n=daysOld(d);return n<0||n>6?"":n==0?"day1":"week1"}
-const badgeHtml=(b,i)=>b=="day1"||b=="week1"?`<span class="jbb ${b}" data-bar="${i}" role="img" aria-label="${b=="day1"?"Day 1":"Week 1"}"></span>`:"";
-/* Artist-Bild in den Stern laden */
-function starPics(){document.querySelectorAll(".jbb[data-bar]:not([data-p])").forEach(el=>{const a=A[el.dataset.bar];if(!a)return;el.dataset.p="1";
- (a[4]=="Arcane"&&ARC[a[0]]?Promise.resolve(ARC[a[0]].img):dzArtistPic(a[4])).then(u=>{if(u&&u!="none")el.style.setProperty("--img",`url("${u}")`)}).catch(()=>{delete el.dataset.p})})}
-new MutationObserver(starPics).observe(document.body,{childList:true,subtree:true});
+const badgeHtml=(b,i)=>b=="day1"||b=="week1"?`<span class="jbb ${b}" role="img" aria-label="${b=="day1"?"Day 1":"Week 1"}"><b>${b=="day1"?"DAY 1":"WEEK 1"}</b></span>`:"";
 const bGive=give;give=function(i,r){r=r===true?"e":r||"b";const had=!!RM(r)[i],ok=bGive(i,r);
  if(!had&&ok){const k=r+":"+i,b=(S.pb&&S.pb[k])||badgeNow(i);S.bd=S.bd||{};b?S.bd[k]=b:delete S.bd[k];if(S.pb)delete S.pb[k]}return ok};
 /* Karten in der Box: Sticker gilt ab dem Ziehen, nicht erst ab Collect */
@@ -1161,7 +1157,7 @@ nav{background:#120922!important;opacity:1!important;-webkit-backdrop-filter:non
 xReady.then(async()=>{await chkReady;const ar="Doja Cat";let n=0;
  for(const t of ["09", "uni", "slide", "kink (anything)", "turn the lights ooon", "chrome hearts (feat. Sully10x)", "thru my head", "i don't mind", "did i lie", "sweet n salty", "toot it", "what you wanting", "shampoo", "day dream", "solace", "appreciation", "gang", "wood holly", "bitch i might be", "dick rider"]){const k=relKey(ar,t);if(!REL[k])REL[k]="2026-12-26";CHK[ar+"|"+t]=1;if(xpush(ar,t)){XT.list.push([ar,t]);n++}}
  localStorage.setItem("jb_rel",JSON.stringify(REL));if(n){saveChk();await xreq("readwrite",st=>st.put(XT.list,"list")).catch(()=>{});render();relPopup()}});</script>
-<script src="online.js?v=36"></script>
+<script src="online.js?v=38"></script>
 <script>
 /* ---- Update-Pop-up: bei jedem Update die Zahl in <meta name="app-version"> und bei ?v= erhöhen ---- */
 (()=>{const cur=+document.querySelector('meta[name="app-version"]').content;let busy=false;

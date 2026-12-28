@@ -89,7 +89,14 @@ mkPage=function(){
  const head=`<h2 style="margin:4px 0 12px;text-align:center">Trade</h2>`;
  if(!me)return head;
  const d=D0;if(!d)return head+"<p>Loading...</p>";
- return head+`<div class="chips"><button class="chip ${mkTab=="all"?"on":""}" onclick="mkTab='all';render()">Marketplace</button><button class="chip ${mkTab=="me"?"on":""}" onclick="mkTab='me';render()">My offers ${d.offers.reduce((s,o)=>s+(o.by==me.u?o.bids.length:0),0)||""}</button></div>
+ const inN=reqs.filter(toMe).length+d.offers.reduce((s,o)=>s+(o.by==me.u?o.bids.length:0),0);
+ const chip=(v,t)=>`<button class="chip ${mkTab==v?"on":""}" onclick="mkTab='${v}';render()">${t}</button>`;
+ const tabs=`<div class="chips">${chip("all","Marketplace")}${chip("tr","Trades"+(inN?" "+inN:""))}${chip("me","My offers")}</div>`;
+ if(mkTab=="tr"){const mine=d.offers.filter(o=>o.by==me.u);
+  return head+tabs+`<div style="margin-top:12px">${reqRows(true)}${mine.map(o=>`<div style="margin-bottom:18px">${row(title(o),o.dest?"Only for "+disp(o.dest):"On the market",qb(`data-unlist="${o.id}"`,"Remove"))}${bidList(o)}</div>`).join("")}${!mine.length&&!reqs.some(toMe)?empty("No trade requests yet."):""}</div>`}
+ if(mkTab=="me"){const bids=d.offers.filter(o=>o.by!=me.u&&o.bids[0]);
+  return head+tabs+`<div style="margin-top:12px">${reqRows(false)}${bids.map(o=>row(title(o),"from "+pl(o.by)+"<br>Your offer: "+bidText(o.bids[0]),qb(`data-unbid="${o.bids[0].id}"`,"Withdraw"))).join("")}${!bids.length&&!reqs.some(r=>!toMe(r))?empty("You haven't offered on anything yet."):""}</div>`}
+ return head+tabs+`
  <div style="display:flex;gap:8px;margin-top:10px"><input id="mq" placeholder="Search..." autocomplete="off" value="${esc2(mq)}" style="flex:1;min-width:0;margin:0"><select id="mf2" aria-label="Filter" style="background:var(--card);color:#fff;border:0;border-radius:14px;padding:0 10px;font-size:15px">${[["song","Songs"],["artist","Artist"],["user","User"]].map(([v,t])=>`<option value="${v}" ${mf==v?"selected":""}>${t}</option>`).join("")}</select></div><div id="mres" style="margin-top:12px">${results()}</div>`;
 };
 let mq="",mf="song",players=null,perr="",plast=0,pdata="";
@@ -202,7 +209,7 @@ function cardView(c,n,name,html){const can=c.r=="e"||c.r=="x";
  if(can)el.querySelector("#treq").onclick=()=>offerPage(c,n,name,el.querySelector(".tbig").innerHTML)}
 function offerPage(c,n,name,cardH){
  const mine=["x","e"].flatMap(r=>Object.keys(RM(r)).filter(i=>RM(r)[i]&&A[i]).map(i=>({i:+i,r})));
- const el=tPage("offerpage",`<h2 style="text-align:center;margin:4px 0 8px">Request from ${esc2(name)}</h2>${big(cardH)}<h3>Coins</h3><input id="tco" type="number" inputmode="numeric" min="0" placeholder="0" style="width:100%;box-sizing:border-box;font-size:22px;text-align:center"><p style="color:var(--mu);text-align:center">You have ${fmtN(S.coins)} coins</p><h3>Swap a card (optional)</h3><div id="tf"></div><div class="sc" id="tg"></div><div style="position:sticky;bottom:0;z-index:20;padding:12px 0;background:#150c26"><button class="btn" id="tsend" style="width:100%">Send request</button></div>`);
+ const el=tPage("offerpage",`<h2 style="text-align:center;margin:4px 0 8px">Request from ${esc2(name)}</h2>${big(cardH)}<h3>Coins</h3><input id="tco" type="number" inputmode="numeric" min="0" placeholder="0" style="width:100%;box-sizing:border-box;font-size:22px;text-align:center"><p style="color:var(--mu);text-align:center">You have ${fmtN(S.coins)} coins</p><h3>Swap a card (optional)</h3><div id="tf"></div><div class="sc" id="tg"></div><div style="position:sticky;bottom:12px;z-index:20;pointer-events:none"><button class="btn" id="tsend" style="width:100%;pointer-events:auto;box-shadow:0 8px 24px #000a">Send request</button></div>`);
  let fil="",sel=null,shown=30;const g=el.querySelector("#tg");
  const draw=()=>{chips(el.querySelector("#tf"),[["","All"],["x","Exclusive"],["e","Epic"]],fil,v=>{fil=v;shown=30;draw()});const l=mine.filter(m=>!fil||m.r==fil);
   g.innerHTML=l.slice(0,shown).map(m=>`<div style="border-radius:24px;outline:${sel&&sel.i==m.i&&sel.r==m.r?"4px solid #7dffa6":"none"}">${cardHtml(m.i,m.r,true)}</div>`).join("")||empty("No Epic or Exclusive cards.");
@@ -215,18 +222,16 @@ function offerPage(c,n,name,cardH){
   try{if(sel)await tellSongs([{song:sel.i}]);await rpc("jb_trade",{p_u:me.u,p_p:me.p,p_act:"send",p_a:{to:n,song:sid(c.i),rar:c.r,coins,swap_song:sel?sid(sel.i):null,swap_rar:sel?sel.r:null}});
    S.coins-=coins;save();render();el.remove();document.getElementById("cardpage")?.remove();toast("Request sent")}
   catch(err){btn.disabled=false;toast(err.message||"Couldn't send")}}}
-/* Anfragen im Trade-Tab */
-let reqs=[],reqT=0;const reqBtn=document.createElement("button");
-reqBtn.style.cssText="position:fixed;right:16px;bottom:calc(100px + env(safe-area-inset-bottom,0px));z-index:4;border:0;border-radius:99px;padding:12px 18px;background:#fff;color:#000;font-weight:800;display:none";
-document.body.appendChild(reqBtn);
-const paintReq=()=>{const n=reqs.filter(r=>r.to.toLowerCase()==me.u.toLowerCase()).length;reqBtn.textContent="Requests"+(n?" ("+n+")":"");reqBtn.style.display=me&&tab=="m"?"block":"none"};
-async function loadReqs(force){if(!force&&Date.now()-reqT<15000)return paintReq();reqT=Date.now();
+/* Anfragen: eingehende unter "Trades", eigene unter "My offers" */
+let reqs=[],reqT=0;
+const toMe=r=>r.to.toLowerCase()==me.u.toLowerCase();
+const reqCard=(song,rar,n)=>{const i=toIdx(song,rar);return i==null?"Unknown song":esc2(A[i][0])+" · "+(rar=="x"?"Exclusive 1/1":"Epic #"+n)};
+const reqRows=inc=>reqs.filter(r=>toMe(r)==inc).map(r=>`<div style="background:#ffffff12;border-radius:16px;padding:12px;margin-bottom:10px"><b>${inc?disp(r.from)+" wants":"You asked "+disp(r.to)+" for"}</b><div>${reqCard(r.song,r.rar,r.n)}</div><p style="color:var(--mu);margin:6px 0">For: ${[r.coins?fmtN(r.coins)+" coins":"",r.swap_song?reqCard(r.swap_song,r.swap_rar,r.swap_n):""].filter(Boolean).join(" + ")}</p>${inc?qb(`data-req="accept" data-rid="${r.id}"`,"Accept")+" "+qb(`data-req="decline" data-rid="${r.id}"`,"Decline"):qb(`data-req="cancel" data-rid="${r.id}"`,"Cancel")}</div>`).join("");
+async function loadReqs(force){if(!force&&Date.now()-reqT<15000)return;reqT=Date.now();
  try{await window.xReady;const l=await rpc("jb_trade",{p_u:me.u,p_p:me.p,p_act:"list",p_a:{}});await learn(l.flatMap(r=>[r.song,r.swap_song]).filter(Boolean));
-  const inc=x=>x.filter(r=>r.to.toLowerCase()==me.u.toLowerCase());if(inc(l).some(r=>!reqs.some(q=>q.id==r.id)))toast("New trade request");reqs=l}catch(e){}paintReq()}
-reqBtn.onclick=()=>{const card=(song,rar,n)=>{const i=toIdx(song,rar);return i==null?"Unknown song":esc2(A[i][0])+" · "+(rar=="x"?"Exclusive 1/1":"Epic #"+n)};
- const el=tPage("reqpage",`<h2 style="text-align:center">Trade requests</h2>${reqs.map(r=>{const inc=r.to.toLowerCase()==me.u.toLowerCase();return `<div style="background:#ffffff12;border-radius:16px;padding:12px;margin-bottom:10px"><b>${inc?disp(r.from)+" wants":"You asked "+disp(r.to)+" for"}</b><div>${card(r.song,r.rar,r.n)}</div><p style="color:var(--mu)">For: ${[r.coins?fmtN(r.coins)+" coins":"",r.swap_song?card(r.swap_song,r.swap_rar,r.swap_n):""].filter(Boolean).join(" + ")}</p>${inc?`<button class="btn" data-a="accept" data-id="${r.id}">Accept</button> <button class="btn s" data-a="decline" data-id="${r.id}">Decline</button>`:`<button class="btn s" data-a="cancel" data-id="${r.id}">Cancel</button>`}</div>`}).join("")||empty("No requests.")}`);
- el.querySelectorAll("[data-a]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await rpc("jb_trade",{p_u:me.u,p_p:me.p,p_act:b.dataset.a,p_a:{id:+b.dataset.id}});toast(b.dataset.a=="accept"?"Trade done":"Removed");el.remove();await loadReqs(true);await sync()}catch(err){b.disabled=false;toast(err.message||"Didn't work")}})};
-const rq0=render;render=function(...a){const out=rq0.apply(this,a);paintReq();return out};
+  if(l.some(r=>toMe(r)&&!reqs.some(q=>q.id==r.id)))toast("New trade request");const changed=JSON.stringify(l)!=JSON.stringify(reqs);reqs=l;if(changed&&tab=="m")render()}catch(e){}}
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-req]");if(!b)return;b.disabled=true;
+ try{await rpc("jb_trade",{p_u:me.u,p_p:me.p,p_act:b.dataset.req,p_a:{id:+b.dataset.rid}});toast(b.dataset.req=="accept"?"Trade done":"Removed");await loadReqs(true);await sync();render()}catch(err){b.disabled=false;toast(err.message||"Didn't work")}});
 async function profile(n){
  if(n==me.u)return;
  if(!(players||[]).some(x=>x.name==n))await loadPlayers(true);

@@ -191,6 +191,7 @@ async function takeGifts(){if(Date.now()-giftT<30000)return;giftT=Date.now();
   for(const g of l){const i=toIdx(g.song,g.rar);if(i!=null){RM(g.rar)[i]=1;n++}}
   if(n){save();render();toast("You received "+n+(n==1?" card":" cards"))}}catch(e){}}
 /* Trade-Anfragen: Karte aus fremder Collection anfragen */
+document.head.insertAdjacentHTML("beforeend","<style>.toast{z-index:99999!important}#cardpage .tbig{width:100%!important;max-width:340px}#cardpage .tbig .card{width:100%;height:min(64vh,540px);aspect-ratio:auto;--r:34px;border-radius:34px}#cardpage .tbig .card h2{font-size:24px}</style>");
 const chips=(box,list,cur,pick)=>{box.style.cssText="display:flex;gap:8px;overflow-x:auto;padding:10px 0";box.innerHTML="";for(const[v,t]of list){const b=document.createElement("button");b.textContent=t;b.style.cssText="flex:none;border:0;border-radius:99px;padding:8px 14px;font-weight:700;"+(v==cur?"background:#fff;color:#000":"background:#ffffff14;color:#fff");b.onclick=()=>pick(v);box.appendChild(b)}};
 function tPage(id,inner){document.getElementById(id)?.remove();const el=document.createElement("div");el.id=id;el.style.cssText="position:fixed;inset:0;z-index:30;overflow-y:auto;background:#150c26;color:#fff;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
  el.innerHTML=`<div style="max-width:480px;margin:0 auto;padding:8px 16px 32px"><button class="qback" aria-label="Back">‹</button>${inner}</div>`;el.querySelector(".qback").onclick=()=>el.remove();document.body.appendChild(el);return el}
@@ -201,7 +202,7 @@ function cardView(c,n,name,html){const can=c.r=="e"||c.r=="x";
  if(can)el.querySelector("#treq").onclick=()=>offerPage(c,n,name,el.querySelector(".tbig").innerHTML)}
 function offerPage(c,n,name,cardH){
  const mine=["x","e"].flatMap(r=>Object.keys(RM(r)).filter(i=>RM(r)[i]&&A[i]).map(i=>({i:+i,r})));
- const el=tPage("offerpage",`<h2 style="text-align:center;margin:4px 0 8px">Request from ${esc2(name)}</h2>${big(cardH)}<h3>Coins</h3><input id="tco" type="number" inputmode="numeric" min="0" placeholder="0" style="width:100%;box-sizing:border-box;font-size:22px;text-align:center"><p style="color:var(--mu);text-align:center">You have ${fmtN(S.coins)} coins</p><h3>Swap a card (optional)</h3><div id="tf"></div><div class="sc" id="tg"></div><div style="position:sticky;bottom:0;padding:12px 0;background:#150c26"><button class="btn" id="tsend" style="width:100%">Send request</button></div>`);
+ const el=tPage("offerpage",`<h2 style="text-align:center;margin:4px 0 8px">Request from ${esc2(name)}</h2>${big(cardH)}<h3>Coins</h3><input id="tco" type="number" inputmode="numeric" min="0" placeholder="0" style="width:100%;box-sizing:border-box;font-size:22px;text-align:center"><p style="color:var(--mu);text-align:center">You have ${fmtN(S.coins)} coins</p><h3>Swap a card (optional)</h3><div id="tf"></div><div class="sc" id="tg"></div><div style="position:sticky;bottom:0;z-index:20;padding:12px 0;background:#150c26"><button class="btn" id="tsend" style="width:100%">Send request</button></div>`);
  let fil="",sel=null,shown=30;const g=el.querySelector("#tg");
  const draw=()=>{chips(el.querySelector("#tf"),[["","All"],["x","Exclusive"],["e","Epic"]],fil,v=>{fil=v;shown=30;draw()});const l=mine.filter(m=>!fil||m.r==fil);
   g.innerHTML=l.slice(0,shown).map(m=>`<div style="border-radius:24px;outline:${sel&&sel.i==m.i&&sel.r==m.r?"4px solid #7dffa6":"none"}">${cardHtml(m.i,m.r,true)}</div>`).join("")||empty("No Epic or Exclusive cards.");
@@ -248,7 +249,7 @@ async function profile(n){
  let list=[];try{list=await rpc("jb_media_list",{p_u:me.u,p_p:me.p,p_name:n})}catch(e){}
  const sig=k=>list.find(m=>m.key==k)?.sig;
  const video=async(root,c)=>{if(!sig(c.key))return;try{const b=await getMedia(n,c.key,sig(c.key)),e=root.querySelector(".card");if(e&&e.isConnected)canvasVideo(e,e.querySelector(".cov"),b)}catch(e){}};
- el.querySelectorAll("[data-pc]").forEach(w=>{const c=cards[+w.dataset.pc];w.onclick=()=>{sheet(card(c,false));const s=document.querySelector(".sheet");mine(s);video(s,c)}});
+ el.querySelectorAll("[data-pc]").forEach(w=>{const c=cards[+w.dataset.pc];w.onclick=()=>{sheet(card(c,false),false,true);const s=document.querySelector(".sheet");mine(s);video(s,c)}});
  for(const[k,id]of[["pfp","#pfa"],["bnr","#pfb"]])if(sig(k))getMedia(n,k,sig(k)).then(b=>{const t=el.querySelector(id);t.style.background=`url(${URL.createObjectURL(b)}) center/cover`;if(k=="pfp")t.textContent=""}).catch(()=>{});
  el.querySelectorAll("[data-pc]").forEach(w=>video(w,cards[+w.dataset.pc]));
 }

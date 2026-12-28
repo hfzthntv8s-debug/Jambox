@@ -110,10 +110,27 @@ function results(){
   return players.filter(x=>(x.name+" "+(x.data.name||"")).toLowerCase().includes(q)).slice(0,50).map(x=>`<div class="qrow" data-pl="${esc2(x.name)}"><div style="flex:1;min-width:0"><b>${disp(x.name)}</b><div style="font-size:13px">@${esc2(x.name)} · Level ${+x.data.lvl||1}</div></div></div>`).join("")||empty("No players found.")}
  const list=D0.offers.filter(o=>(mkTab=="all"||o.by==me.u)&&(!q||String((A[o.song]||[])[mf=="song"?0:4]||"").toLowerCase().includes(q)));
  if(mkTab=="me")return list.map(o=>`<div style="margin-bottom:18px">${row(title(o),o.dest?"Only for "+disp(o.dest):"On the market",qb(`data-unlist="${o.id}"`,"Remove"))}${bidList(o)}</div>`).join("")||empty(q?"No songs found.":"No songs listed yet. Open a card in your collection to list it.");
- return list.map(o=>{const mine=o.by==me.u,b=!mine&&o.bids[0];
-  return row(title(o),`from ${mine?disp(o.by):pl(o.by)}${o.dest?" to "+disp(o.dest):""}${b?"<br>Your offer: "+bidText(b):""}`,
-   mine?qb(`data-unlist="${o.id}"`,"Remove"):b?qb(`data-unbid="${b.id}"`,"Withdraw"):qb(`data-bid="${o.id}"`,"Offer"))}).join("")||empty(q?"No songs found.":"Nothing on the market yet.");
+ if(!list.length)return empty(q?"No songs found.":"Nothing on the market yet.");
+ /* Karten wie in der eigenen Collection, darueber der Anbieter */
+ return `<div class="grid">${list.map(o=>`<div style="min-width:0;text-align:center"><div style="font-size:13px;font-weight:800;margin-bottom:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${pl(o.by)}</div><div data-mk="${o.id}" style="text-align:left;cursor:pointer">${mCard(o)}</div></div>`).join("")}</div>`;
 }
+const mCard=o=>tCard(o.song,o.rar,o.n).replace('<div class="card','<div data-v="1" class="card');
+/* Karte vom Markt: gleiche Ansicht wie in einer fremden Collection */
+function marketView(id){
+ const o=D0&&D0.offers.find(o=>o.id==id);if(!o)return toast("This song is no longer listed.");
+ const mine=o.by==me.u,b=!mine&&o.bids[0];
+ const el=tPage("cardpage",`<div style="text-align:center;font-weight:800;font-size:17px;margin:4px 0">${pl(o.by)}</div>${big(mCard(o))}${mine?`<button class="btn" data-unlist="${o.id}">Remove from market</button>`:b?`<p style="text-align:center">Your offer: ${bidText(b)}</p><button class="btn" data-unbid="${b.id}">Withdraw offer</button>`:'<button class="btn" id="treq">Request for trade</button>'}`);
+ el.querySelectorAll(".card").forEach(x=>x.classList.remove("mini"));
+ el.addEventListener("click",ev=>{
+  if(ev.target.closest("[data-pl]"))el.remove(); // sonst liegt das Profil darunter
+  else if(ev.target.closest("[data-unlist],[data-unbid]"))setTimeout(()=>el.remove()); // erst nach dem globalen Handler schliessen
+ });
+ const t=el.querySelector("#treq");
+ if(t)t.onclick=()=>offerPage({i:o.song,r:o.rar},o.by,(players||[]).find(x=>x.name==o.by)?.data.name||o.by,el.querySelector(".tbig").innerHTML,
+  async(coins,sel)=>{if(sel)await tellSongs([{song:sel.i}]);await api("bid",{id:o.id,coins,want:sel?sel.r+":"+sel.i:""});sync()},
+  m=>(S.on||[]).includes(m.r+":"+m.i));
+}
+document.addEventListener("click",ev=>{const c=ev.target.closest("[data-mk]");if(c)marketView(c.dataset.mk)});
 const title=o=>esc2(nm(o.rar+":"+o.song))+(o.rar=="e"?" #"+o.n:"");
 const bidText=b=>[b.coins?coinTag(b.coins):"",b.want?esc2(nm(b.want)):""].filter(Boolean).join(" + ");
 const bidList=o=>o.bids.map(b=>row(pl(b.by),bidText(b),qb(`data-take="${b.id}"`,"Accept")+qb(`data-decline="${b.id}"`,"Decline"))).join("")||empty("No offers on this song yet.");
@@ -207,8 +224,8 @@ function cardView(c,n,name,html){const can=c.r=="e"||c.r=="x";
  const el=tPage("cardpage",big(html(c))+(can?'<button class="btn" id="treq">Request for trade</button>':'<p style="text-align:center;color:var(--mu)">Only Epic and Exclusive cards can be traded.</p>'));
  el.querySelectorAll(".card").forEach(x=>{x.classList.remove("mini");x.dataset.v="1"});
  if(can)el.querySelector("#treq").onclick=()=>offerPage(c,n,name,el.querySelector(".tbig").innerHTML)}
-function offerPage(c,n,name,cardH){
- const mine=["x","e"].flatMap(r=>Object.keys(RM(r)).filter(i=>RM(r)[i]&&A[i]).map(i=>({i:+i,r})));
+function offerPage(c,n,name,cardH,send,only){
+ const mine=["x","e"].flatMap(r=>Object.keys(RM(r)).filter(i=>RM(r)[i]&&A[i]).map(i=>({i:+i,r}))).filter(m=>!only||only(m));
  const el=tPage("offerpage",`<h2 style="text-align:center;margin:4px 0 8px">Request from ${esc2(name)}</h2>${big(cardH)}<h3>Coins</h3><input id="tco" type="number" inputmode="numeric" min="0" placeholder="0" style="width:100%;box-sizing:border-box;font-size:22px;text-align:center"><p style="color:var(--mu);text-align:center">You have ${fmtN(S.coins)} coins</p><h3>Swap a card (optional)</h3><div id="tf"></div><div class="sc" id="tg"></div><div style="position:sticky;bottom:12px;z-index:20;pointer-events:none"><button class="btn" id="tsend" style="width:100%;pointer-events:auto;box-shadow:0 8px 24px #000a">Send request</button></div>`);
  let fil="",sel=null,shown=30;const g=el.querySelector("#tg");
  const draw=()=>{chips(el.querySelector("#tf"),[["","All"],["x","Exclusive"],["e","Epic"]],fil,v=>{fil=v;shown=30;draw()});const l=mine.filter(m=>!fil||m.r==fil);
@@ -219,7 +236,7 @@ function offerPage(c,n,name,cardH){
  el.querySelector("#tsend").onclick=async e=>{const coins=Math.floor(+el.querySelector("#tco").value||0),btn=e.target;
   if(coins<0||coins>S.coins)return toast("Not enough coins");if(!coins&&!sel)return toast("Offer coins or a card");
   btn.disabled=true;
-  try{if(sel)await tellSongs([{song:sel.i}]);await rpc("jb_trade",{p_u:me.u,p_p:me.p,p_act:"send",p_a:{to:n,song:sid(c.i),rar:c.r,coins,swap_song:sel?sid(sel.i):null,swap_rar:sel?sel.r:null}});
+  try{if(send)await send(coins,sel);else{if(sel)await tellSongs([{song:sel.i}]);await rpc("jb_trade",{p_u:me.u,p_p:me.p,p_act:"send",p_a:{to:n,song:sid(c.i),rar:c.r,coins,swap_song:sel?sid(sel.i):null,swap_rar:sel?sel.r:null}})}
    S.coins-=coins;save();render();el.remove();document.getElementById("cardpage")?.remove();toast("Request sent")}
   catch(err){btn.disabled=false;toast(err.message||"Couldn't send")}}}
 /* Anfragen: eingehende unter "Trades", eigene unter "My offers" */

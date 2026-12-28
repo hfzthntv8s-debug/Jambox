@@ -139,7 +139,7 @@ const paint=()=>{const el=document.getElementById("mres");if(el)el.innerHTML=res
 async function loadPlayers(force){
  if(!me||!CLOUD_URL)return;const P=S.prof;
  const data={name:P.name,ac:P.ac,bn:P.bn,bio:P.bio,lvl:lvl(),show:(P.show||[]).filter(v=>v!=null).map(v=>{const x=typeof v=="string",a=A[x?+v.slice(1):v];const i=x?+v.slice(1):+v;return a?{t:a[0],a:a[4],r:x?"Exclusive":"Epic",i,n:x?0:S.n[i]||0,bg:(S.bd&&S.bd[(x?"x":"e")+":"+i])||""}:null}).filter(Boolean)};
- syncMedia();syncColl();
+ syncMedia();syncColl();takeGifts();
  const th=P.theme;if(th)data.th={id:th.id,t:th.t,a:th.a,img:th.img,r:th.r,vinyl:th.vinyl};
  const img=await thumb();if(img&&JSON.stringify(data).length+img.length<4500)data.img=img;
  const j=JSON.stringify(data);if(!force&&j==pdata&&Date.now()-plast<60000)return;pdata=j;plast=Date.now();
@@ -177,6 +177,17 @@ async function collPage(n,name){
   $$("#colg").querySelectorAll(".card").forEach(c=>c.dataset.v="1");$$("#colm").hidden=l.length<=shown};
  $$("#colq").oninput=()=>{shown=60;draw()};$$("#colm").onclick=()=>{shown+=60;draw()};draw();
 }
+/* Admin: Karten an Freunde spawnen (leer = an mich) */
+const adm0=adm;adm=function(){adm0();const a=document.getElementById("adr"),h=a&&a.previousElementSibling&&a.previousElementSibling.previousElementSibling;if(!h)return;
+ const i=document.createElement("input");i.id="admto";i.placeholder="Give to username (empty = me)";i.autocapitalize="none";i.autocomplete="off";i.value=AD.to||"";i.oninput=()=>AD.to=i.value;h.before(i)};
+const tog0=admTog;admTog=async function(i,r){const to=(AD.to||"").trim().toLowerCase().replace(/^@/,"");
+ if(!to||!me||to==me.u.toLowerCase())return tog0(i,r);
+ try{await tellSongs([{song:+i}]);await rpc("jb_gift",{p_u:me.u,p_p:me.p,p_to:to,p_song:sid(+i),p_rar:r});toast("Sent to "+to)}catch(e){toast(e.message||"Couldn't send")}};
+let giftT=0;
+async function takeGifts(){if(Date.now()-giftT<30000)return;giftT=Date.now();
+ try{await window.xReady;const l=await rpc("jb_gifts_take",{p_u:me.u,p_p:me.p});if(!l.length)return;await learn(l.map(g=>g.song));let n=0;
+  for(const g of l){const i=toIdx(g.song,g.rar);if(i!=null){RM(g.rar)[i]=1;n++}}
+  if(n){save();render();toast("You received "+n+(n==1?" card":" cards"))}}catch(e){}}
 async function profile(n){
  if(n==me.u)return;
  if(!(players||[]).some(x=>x.name==n))await loadPlayers(true);

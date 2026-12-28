@@ -93,9 +93,9 @@ mkPage=function(){
  const chip=(v,t)=>`<button class="chip ${mkTab==v?"on":""}" onclick="mkTab='${v}';render()">${t}</button>`;
  const tabs=`<div class="chips">${chip("all","Marketplace")}${chip("tr","Trades"+(inN?" "+inN:""))}${chip("me","My offers")}</div>`;
  if(mkTab=="tr"){const mine=d.offers.filter(o=>o.by==me.u);
-  return head+tabs+`<div style="margin-top:12px">${reqRows(true)}${mine.map(o=>`<div style="margin-bottom:18px">${row(title(o),o.dest?"Only for "+disp(o.dest):"On the market",qb(`data-unlist="${o.id}"`,"Remove"))}${bidList(o)}</div>`).join("")}${!mine.length&&!reqs.some(toMe)?empty("No trade requests yet."):""}</div>`}
+  return head+tabs+`<div style="margin-top:12px">${reqRows(true)}${listRows(mine)}${!mine.length&&!reqs.some(toMe)?empty("No trade requests yet."):""}</div>`}
  if(mkTab=="me"){const bids=d.offers.filter(o=>o.by!=me.u&&o.bids[0]);
-  return head+tabs+`<div style="margin-top:12px">${reqRows(false)}${bids.map(o=>row(title(o),"from "+pl(o.by)+"<br>Your offer: "+bidText(o.bids[0]),qb(`data-unbid="${o.bids[0].id}"`,"Withdraw"))).join("")}${!bids.length&&!reqs.some(r=>!toMe(r))?empty("You haven't offered on anything yet."):""}</div>`}
+  return head+tabs+`<div style="margin-top:12px">${reqRows(false)}${bidRows(bids)}${!bids.length&&!reqs.some(r=>!toMe(r))?empty("You haven't offered on anything yet."):""}</div>`}
  return head+tabs+`
  <div style="display:flex;gap:8px;margin-top:10px"><input id="mq" placeholder="Search..." autocomplete="off" value="${esc2(mq)}" style="flex:1;min-width:0;margin:0"><select id="mf2" aria-label="Filter" style="background:var(--card);color:#fff;border:0;border-radius:14px;padding:0 10px;font-size:15px">${[["song","Songs"],["artist","Artist"],["user","User"]].map(([v,t])=>`<option value="${v}" ${mf==v?"selected":""}>${t}</option>`).join("")}</select></div><div id="mres" style="margin-top:12px">${results()}</div>`;
 };
@@ -115,7 +115,7 @@ function results(){
    mine?qb(`data-unlist="${o.id}"`,"Remove"):b?qb(`data-unbid="${b.id}"`,"Withdraw"):qb(`data-bid="${o.id}"`,"Offer"))}).join("")||empty(q?"No songs found.":"Nothing on the market yet.");
 }
 const title=o=>esc2(nm(o.rar+":"+o.song))+(o.rar=="e"?" #"+o.n:"");
-const bidText=b=>[b.coins?"🪙 "+b.coins:"",b.want?esc2(nm(b.want)):""].filter(Boolean).join(" + ");
+const bidText=b=>[b.coins?coinTag(b.coins):"",b.want?esc2(nm(b.want)):""].filter(Boolean).join(" + ");
 const bidList=o=>o.bids.map(b=>row(pl(b.by),bidText(b),qb(`data-take="${b.id}"`,"Accept")+qb(`data-decline="${b.id}"`,"Decline"))).join("")||empty("No offers on this song yet.");
 /* Karte in der Collection: auf den Markt stellen, Angebote sehen */
 function marketBtn(i,r){
@@ -225,8 +225,20 @@ function offerPage(c,n,name,cardH){
 /* Anfragen: eingehende unter "Trades", eigene unter "My offers" */
 let reqs=[],reqT=0;
 const toMe=r=>r.to.toLowerCase()==me.u.toLowerCase();
-const reqCard=(song,rar,n)=>{const i=toIdx(song,rar);return i==null?"Unknown song":esc2(A[i][0])+" · "+(rar=="x"?"Exclusive 1/1":"Epic #"+n)};
-const reqRows=inc=>reqs.filter(r=>toMe(r)==inc).map(r=>`<div style="background:#ffffff12;border-radius:16px;padding:12px;margin-bottom:10px"><b>${inc?disp(r.from)+" wants":"You asked "+disp(r.to)+" for"}</b><div>${reqCard(r.song,r.rar,r.n)}</div><p style="color:var(--mu);margin:6px 0">For: ${[r.coins?fmtN(r.coins)+" coins":"",r.swap_song?reqCard(r.swap_song,r.swap_rar,r.swap_n):""].filter(Boolean).join(" + ")}</p>${inc?qb(`data-req="accept" data-rid="${r.id}"`,"Accept")+" "+qb(`data-req="decline" data-rid="${r.id}"`,"Decline"):qb(`data-req="cancel" data-rid="${r.id}"`,"Cancel")}</div>`).join("");
+const coinTag=c=>`<span style="white-space:nowrap">${tc(T_)} ${fmtN(c)}</span>`;
+const tCard=(i,r,n)=>i==null||!A[i]?`<p style="color:var(--mu)">Unknown song</p>`:cardHtml(i,r,true).replace(/<span class="jbb[^>]*>.*?<\/span>/,"").replace(/<div class="num">#\d+<\/div>/,"").replace('<div class="cov"',(r=="e"&&n?`<div class="num">#${n}</div>`:"")+'<div class="cov"');
+const tSide=(label,card,coins)=>`<div style="min-width:0;text-align:center"><div style="font-size:11px;font-weight:800;letter-spacing:1px;color:var(--mu);margin-bottom:8px">${label}</div>${card||""}${coins?`<div style="display:inline-block;margin-top:${card?10:36}px;padding:8px 14px;border-radius:99px;background:#ffffff18;font-weight:800;font-size:16px">${coinTag(coins)}</div>`:""}</div>`;
+const tBtn=(attr,t,main)=>`<button ${attr} style="flex:1;border:0;border-radius:99px;padding:12px;font-weight:800;font-size:15px;${main?"background:#7dffa6;color:#08210f":"background:#ffffff18;color:#fff"}">${t}</button>`;
+const tBox=(head,left,right,buttons)=>`<div style="background:linear-gradient(160deg,#2c1a52,#1d1036);border:1px solid #ffffff1f;border-radius:24px;padding:14px;margin-bottom:14px"><div style="font-weight:800;margin-bottom:12px">${head}</div><div style="display:grid;grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr);align-items:start;gap:6px">${left}<div style="align-self:center;width:36px;height:36px;border-radius:50%;background:#ffffff18;display:flex;align-items:center;justify-content:center;font-size:18px">⇄</div>${right}</div>${buttons?`<div style="display:flex;gap:8px;margin-top:14px">${buttons}</div>`:""}</div>`;
+const reqRows=inc=>reqs.filter(r=>toMe(r)==inc).map(r=>{
+ const want=tCard(toIdx(r.song,r.rar),r.rar,r.n),give=r.swap_song?tCard(toIdx(r.swap_song,r.swap_rar),r.swap_rar,r.swap_n):"";
+ return inc?tBox(disp(r.from)+" wants to trade",tSide("YOU GIVE",want),tSide("YOU GET",give,r.coins),tBtn(`data-req="decline" data-rid="${r.id}"`,"Decline")+tBtn(`data-req="accept" data-rid="${r.id}"`,"Accept",true))
+  :tBox("Request to "+disp(r.to),tSide("YOU GIVE",give,r.coins),tSide("YOU GET",want),tBtn(`data-req="cancel" data-rid="${r.id}"`,"Cancel request"))}).join("");
+/* Market: Gebote auf eigene Angebote und eigene Gebote im gleichen Look */
+const wantCard=w=>{if(!w)return "";const[r,i]=w.split(":");return tCard(+i,r,0)};
+const listRows=list=>list.map(o=>{const card=tCard(o.song,o.rar,o.n),rm=`<button class="btn s" data-unlist="${o.id}" style="margin-top:0">Remove listing</button>`;
+ return `<div style="margin-bottom:18px">${o.bids.map(b=>tBox(pl(b.by)+" made an offer",tSide("YOU GIVE",card),tSide("YOU GET",wantCard(b.want),b.coins),tBtn(`data-decline="${b.id}"`,"Decline")+tBtn(`data-take="${b.id}"`,"Accept",true))).join("")||`<div style="max-width:130px;margin:0 auto 6px">${card}</div>`+empty("No offers on this card yet.")}${rm}</div>`}).join("");
+const bidRows=list=>list.map(o=>{const b=o.bids[0];return tBox("Your offer to "+pl(o.by),tSide("YOU GIVE",wantCard(b.want),b.coins),tSide("YOU GET",tCard(o.song,o.rar,o.n)),tBtn(`data-unbid="${b.id}"`,"Withdraw offer"))}).join("");
 async function loadReqs(force){if(!force&&Date.now()-reqT<15000)return;reqT=Date.now();
  try{await window.xReady;const l=await rpc("jb_trade",{p_u:me.u,p_p:me.p,p_act:"list",p_a:{}});await learn(l.flatMap(r=>[r.song,r.swap_song]).filter(Boolean));
   if(l.some(r=>toMe(r)&&!reqs.some(q=>q.id==r.id)))toast("New trade request");const changed=JSON.stringify(l)!=JSON.stringify(reqs);reqs=l;if(changed&&tab=="m")render()}catch(e){}}

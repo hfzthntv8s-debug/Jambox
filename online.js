@@ -139,7 +139,7 @@ const paint=()=>{const el=document.getElementById("mres");if(el)el.innerHTML=res
 async function loadPlayers(force){
  if(!me||!CLOUD_URL)return;const P=S.prof;
  const data={name:P.name,ac:P.ac,bn:P.bn,bio:P.bio,lvl:lvl(),show:(P.show||[]).filter(v=>v!=null).map(v=>{const x=typeof v=="string",a=A[x?+v.slice(1):v];const i=x?+v.slice(1):+v;return a?{t:a[0],a:a[4],r:x?"Exclusive":"Epic",i,n:x?0:S.n[i]||0,bg:(S.bd&&S.bd[(x?"x":"e")+":"+i])||""}:null}).filter(Boolean)};
- syncMedia();
+ syncMedia();syncColl();
  const th=P.theme;if(th)data.th={id:th.id,t:th.t,a:th.a,img:th.img,r:th.r,vinyl:th.vinyl};
  const img=await thumb();if(img&&JSON.stringify(data).length+img.length<4500)data.img=img;
  const j=JSON.stringify(data);if(!force&&j==pdata&&Date.now()-plast<60000)return;pdata=j;plast=Date.now();
@@ -151,6 +151,32 @@ async function loadPlayers(force){
 /* ganze Profilseite eines anderen Spielers */
 const media=new Map(), pl=n=>`<span data-pl="${esc2(n)}" style="text-decoration:underline;cursor:pointer">${disp(n)}</span>`;
 async function getMedia(n,k,sig){const id=n+"|"+k+"|"+sig;if(!media.has(id)){const bits=[];let i=0,p,type="";do{p=await rpc("jb_media_get",{p_u:me.u,p_p:me.p,p_name:n,p_key:k,p_part:i});if(!p)throw 0;let t=p.data;if(!i){const c=t.indexOf(",");type=t.slice(5,t.indexOf(";"));t=t.slice(c+1)}bits.push(Uint8Array.from(atob(t),x=>x.charCodeAt(0)));i++}while(i<p.parts);media.set(id,new Blob(bits,{type}))}return media.get(id)}
+/* Collection fuer andere sichtbar: eigene Karten hochladen (nur wenn geaendert) */
+let collSent="",collT=0,collBusy=false;
+async function syncColl(){if(collBusy||Date.now()-collT<60000)return;collBusy=true;collT=Date.now();
+ try{await window.xReady;const data={},songs=new Map();
+  for(const r of ["x","e","t","b","v"]){const m=RM(r),l=Object.keys(m).filter(i=>m[i]&&A[i]).map(Number);l.forEach(i=>songs.set(i,{song:i}));data[r]=l.map(i=>r=="e"?[sid(i),S.n[i]||0]:sid(i))}
+  const j=JSON.stringify(data);
+  if(j!=collSent){const all=[...songs.values()];for(let i=0;i<all.length;i+=300)await tellSongs(all.slice(i,i+300));await rpc("jb_coll_set",{p_u:me.u,p_p:me.p,p_data:data});collSent=j}
+ }catch(e){}collBusy=false}
+async function collPage(n,name){
+ document.getElementById("colpage")?.remove();
+ const el=document.createElement("div");el.id="colpage";el.style.cssText="position:fixed;inset:0;z-index:4;overflow-y:auto;background:#150c26;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
+ el.innerHTML=`<div style="max-width:480px;margin:0 auto;padding:8px 16px 32px"><button class="qback" id="colx" aria-label="Back">‹</button><h2 style="margin:6px 0 12px;text-align:center">${esc2(name)}'s collection</h2><input id="colq" placeholder="Search song or artist..." style="width:100%;box-sizing:border-box"><p id="coln" style="color:var(--mu)">Loading...</p><div class="sc" id="colg"></div><button class="btn s" id="colm" hidden>Show more</button></div>`;
+ el.querySelector("#colx").onclick=()=>el.remove();document.body.appendChild(el);
+ const $$=q=>el.querySelector(q);let cards=[],shown=60;
+ try{const d=await rpc("jb_coll_get",{p_u:me.u,p_p:me.p,p_name:n});
+  if(!d){$$("#coln").textContent="Not available yet. This player has to open the new version first.";return}
+  const ids=["x","e","t","b","v"].flatMap(r=>(d[r]||[]).map(v=>+(r=="e"?v[0]:v)));
+  for(let i=0;i<ids.length;i+=500)await learn(ids.slice(i,i+500));
+  for(const r of ["x","e","t","b","v"])for(const v of d[r]||[]){const i=toIdx(r=="e"?v[0]:v,r);if(i!=null&&(r!="v"||VM[i]))cards.push({i,r,n:r=="e"?+v[1]||0:0})}
+ }catch(e){$$("#coln").textContent="Couldn't load, try again.";return}
+ const html=c=>cardHtml(c.i,c.r,true).replace(/<span class="jbb[^>]*>.*?<\/span>/,"").replace(/<div class="num">#\d+<\/div>/,"").replace('<div class="cov"',(c.n?`<div class="num">#${c.n}</div>`:"")+'<div class="cov"');
+ const draw=()=>{const q=$$("#colq").value.trim().toLowerCase(),l=q?cards.filter(c=>(A[c.i][0]+" "+A[c.i][4]).toLowerCase().includes(q)):cards;
+  $$("#coln").textContent=l.length+(l.length==1?" card":" cards");$$("#colg").innerHTML=l.slice(0,shown).map(c=>`<div>${html(c)}</div>`).join("");
+  $$("#colg").querySelectorAll(".card").forEach(c=>c.dataset.v="1");$$("#colm").hidden=l.length<=shown};
+ $$("#colq").oninput=()=>{shown=60;draw()};$$("#colm").onclick=()=>{shown+=60;draw()};draw();
+}
 async function profile(n){
  if(n==me.u)return;
  if(!(players||[]).some(x=>x.name==n))await loadPlayers(true);
@@ -163,10 +189,11 @@ async function profile(n){
  const cards=(d.show||[]).map(c=>{const r=c.r=="Exclusive"?"x":"e",same=i=>A[i]&&A[i][0]==c.t&&A[i][4]==c.a;const i=same(c.i)?c.i:A.findIndex((_,k)=>same(k));return i<0?null:{i,r,n:+c.n||0,bg:c.bg,key:(r=="x"?"x":"")+c.i}}).filter(Boolean);
  const card=(c,mini)=>cardHtml(c.i,c.r,mini).replace(/<span class="jbb[^>]*>.*?<\/span>/,"").replace(/^(\s*<div[^>]*>)/,"$1"+badgeHtml(c.bg,c.i)).replace(/<div class="num">#\d+<\/div>/,"").replace('<div class="cov"',(c.r=="e"&&c.n?`<div class="num">#${c.n}</div>`:"")+'<div class="cov"');
  const th=d.th;
- el.innerHTML=`<div style="max-width:480px;margin:0 auto;padding:8px 16px 32px"><button class="qback" id="pfx" aria-label="Back">‹</button><div class="banner" id="pfb" style="margin-top:8px;background:${BN[+d.bn]||BN[0]}"></div><div class="av" id="pfa" style="background:${ac}">${esc2((d.name||n).charAt(0).toUpperCase())}</div>${th?`<div style="height:0;position:relative;z-index:2"><div style="position:absolute;top:-34px;right:0;display:flex;align-items:center;gap:8px;box-sizing:border-box;width:190px;min-height:52px;padding:7px 10px 7px 12px;border-radius:20px;background:#ffffff14;font-size:12px;font-weight:700;color:#fff">${/^https:\/\//.test(th.img)?`<img src="${esc2(th.img)}" alt="" style="width:26px;height:26px;border-radius:13px;flex:none">`:""}<div style="flex:1;min-width:0"><div style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${esc2(th.t)}</div>${({b:"Base",t:"Shiny",e:"Epic",x:"Exclusive",v:"Vinyl"})[th.r]?`<span style="display:inline-block;margin-top:2px;padding:1px 8px;border-radius:99px;background:#d9b3ff;color:#150c26;font-size:11px">${({b:"Base",t:"Shiny",e:"Epic",x:"Exclusive",v:"Vinyl"})[th.r]}</span>`:""}</div><button class="qadd on" id="pfplay" aria-label="Play preview" style="width:26px;height:26px;min-width:26px;padding:0;font-size:11px;flex:none">▶</button></div></div>`:""}<h2 style="margin:8px 4px 0">${esc2(d.name||n)}</h2><p style="color:var(--mu);margin:2px 4px">@${esc2(n)} · Lv. ${+d.lvl||1}</p><p style="margin:8px 4px">${esc2(d.bio||"")}</p><h3>Showcase</h3>${cards.length?`<div class="sc">${cards.map((c,k)=>`<div data-pc="${k}">${card(c,true)}</div>`).join("")}</div>`:empty("Nothing here yet.")}${friend?'<button class="btn" disabled>Friends</button>':`<button class="btn" data-f="${esc2(n)}">${req?"Accept request":"Add friend"}</button>`}</div>`;
+ el.innerHTML=`<div style="max-width:480px;margin:0 auto;padding:8px 16px 32px"><button class="qback" id="pfx" aria-label="Back">‹</button><div class="banner" id="pfb" style="margin-top:8px;background:${BN[+d.bn]||BN[0]}"></div><div class="av" id="pfa" style="background:${ac}">${esc2((d.name||n).charAt(0).toUpperCase())}</div>${th?`<div style="height:0;position:relative;z-index:2"><div style="position:absolute;top:-34px;right:0;display:flex;align-items:center;gap:8px;box-sizing:border-box;width:190px;min-height:52px;padding:7px 10px 7px 12px;border-radius:20px;background:#ffffff14;font-size:12px;font-weight:700;color:#fff">${/^https:\/\//.test(th.img)?`<img src="${esc2(th.img)}" alt="" style="width:26px;height:26px;border-radius:13px;flex:none">`:""}<div style="flex:1;min-width:0"><div style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${esc2(th.t)}</div>${({b:"Base",t:"Shiny",e:"Epic",x:"Exclusive",v:"Vinyl"})[th.r]?`<span style="display:inline-block;margin-top:2px;padding:1px 8px;border-radius:99px;background:#d9b3ff;color:#150c26;font-size:11px">${({b:"Base",t:"Shiny",e:"Epic",x:"Exclusive",v:"Vinyl"})[th.r]}</span>`:""}</div><button class="qadd on" id="pfplay" aria-label="Play preview" style="width:26px;height:26px;min-width:26px;padding:0;font-size:11px;flex:none">▶</button></div></div>`:""}<h2 style="margin:8px 4px 0">${esc2(d.name||n)}</h2><p style="color:var(--mu);margin:2px 4px">@${esc2(n)} · Lv. ${+d.lvl||1}</p><p style="margin:8px 4px">${esc2(d.bio||"")}</p><h3>Showcase</h3>${cards.length?`<div class="sc">${cards.map((c,k)=>`<div data-pc="${k}">${card(c,true)}</div>`).join("")}</div>`:empty("Nothing here yet.")}${friend?'<button class="btn" disabled>Friends</button>':`<button class="btn" data-f="${esc2(n)}">${req?"Accept request":"Add friend"}</button>`}<button class="btn s" id="pfcoll">Collection</button></div>`;
  /* eigene Videos nicht auf fremde Karten legen */
  const mine=root=>root.querySelectorAll(".card").forEach(c=>c.dataset.v="1");
  document.body.appendChild(el);mine(el);
+ el.querySelector("#pfcoll").onclick=()=>collPage(n,d.name||n);
  let au=null;el.querySelector("#pfx").onclick=()=>{au?.pause();el.remove()};
  const pb=el.querySelector("#pfplay");if(pb)pb.onclick=async()=>{if(au){au.pause();au=null;pb.textContent="▶";return}try{const t=await dzCall("https://api.deezer.com/track/"+(+th.id));au=new Audio(t.preview);au.onended=()=>{au=null;pb.textContent="▶"};await au.play();pb.textContent="❚❚"}catch(e){au=null;toast("Preview not available, tap again")}};
  let list=[];try{list=await rpc("jb_media_list",{p_u:me.u,p_p:me.p,p_name:n})}catch(e){}

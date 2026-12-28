@@ -139,7 +139,7 @@ const paint=()=>{const el=document.getElementById("mres");if(el)el.innerHTML=res
 async function loadPlayers(force){
  if(!me||!CLOUD_URL)return;const P=S.prof;
  const data={name:P.name,ac:P.ac,bn:P.bn,bio:P.bio,lvl:lvl(),show:(P.show||[]).filter(v=>v!=null).map(v=>{const x=typeof v=="string",a=A[x?+v.slice(1):v];const i=x?+v.slice(1):+v;return a?{t:a[0],a:a[4],r:x?"Exclusive":"Epic",i,n:x?0:S.n[i]||0,bg:(S.bd&&S.bd[(x?"x":"e")+":"+i])||""}:null}).filter(Boolean)};
- syncMedia();syncColl();takeGifts();
+ syncMedia();syncColl();takeGifts();loadReqs();
  const th=P.theme;if(th)data.th={id:th.id,t:th.t,a:th.a,img:th.img,r:th.r,vinyl:th.vinyl};
  const img=await thumb();if(img&&JSON.stringify(data).length+img.length<4500)data.img=img;
  const j=JSON.stringify(data);if(!force&&j==pdata&&Date.now()-plast<60000)return;pdata=j;plast=Date.now();
@@ -162,7 +162,7 @@ async function syncColl(){if(collBusy||Date.now()-collT<60000)return;collBusy=tr
 async function collPage(n,name){
  document.getElementById("colpage")?.remove();
  const el=document.createElement("div");el.id="colpage";el.style.cssText="position:fixed;inset:0;z-index:4;overflow-y:auto;background:#150c26;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
- el.innerHTML=`<div style="max-width:480px;margin:0 auto;padding:8px 16px 32px"><button class="qback" id="colx" aria-label="Back">‹</button><h2 style="margin:6px 0 12px;text-align:center">${esc2(name)}'s collection</h2><input id="colq" placeholder="Search song or artist..." style="width:100%;box-sizing:border-box"><p id="coln" style="color:var(--mu)">Loading...</p><div class="sc" id="colg"></div><button class="btn s" id="colm" hidden>Show more</button></div>`;
+ el.innerHTML=`<div style="max-width:480px;margin:0 auto;padding:8px 16px 32px"><button class="qback" id="colx" aria-label="Back">‹</button><h2 style="margin:6px 0 12px;text-align:center">${esc2(name)}'s collection</h2><input id="colq" placeholder="Search song or artist..." style="width:100%;box-sizing:border-box"><div id="colf"></div><p id="coln" style="color:var(--mu)">Loading...</p><div class="sc" id="colg"></div><button class="btn s" id="colm" hidden>Show more</button></div>`;
  el.querySelector("#colx").onclick=()=>el.remove();document.body.appendChild(el);
  const $$=q=>el.querySelector(q);let cards=[],shown=60;
  try{const d=await rpc("jb_coll_get",{p_u:me.u,p_p:me.p,p_name:n});
@@ -172,8 +172,10 @@ async function collPage(n,name){
   for(const r of ["x","e","t","b","v"])for(const v of d[r]||[]){const i=toIdx(r=="e"?v[0]:v,r);if(i!=null&&(r!="v"||VM[i]))cards.push({i,r,n:r=="e"?+v[1]||0:0})}
  }catch(e){$$("#coln").textContent="Couldn't load, try again.";return}
  const html=c=>cardHtml(c.i,c.r,true).replace(/<span class="jbb[^>]*>.*?<\/span>/,"").replace(/<div class="num">#\d+<\/div>/,"").replace('<div class="cov"',(c.n?`<div class="num">#${c.n}</div>`:"")+'<div class="cov"');
- const draw=()=>{const q=$$("#colq").value.trim().toLowerCase(),l=q?cards.filter(c=>(A[c.i][0]+" "+A[c.i][4]).toLowerCase().includes(q)):cards;
+ let fil="";const draw=()=>{const q=$$("#colq").value.trim().toLowerCase(),l=cards.filter(c=>(!fil||c.r==fil)&&(!q||(A[c.i][0]+" "+A[c.i][4]).toLowerCase().includes(q)));
+  chips($$("#colf"),[["","All"],["x","Exclusive"],["e","Epic"],["t","Shiny"],["b","Base"],["v","Vinyl"]],fil,v=>{fil=v;shown=60;draw()});
   $$("#coln").textContent=l.length+(l.length==1?" card":" cards");$$("#colg").innerHTML=l.slice(0,shown).map(c=>`<div>${html(c)}</div>`).join("");
+  [...$$("#colg").children].forEach((w,k)=>w.onclick=()=>cardView(l[k],n,name,html));
   $$("#colg").querySelectorAll(".card").forEach(c=>c.dataset.v="1");$$("#colm").hidden=l.length<=shown};
  $$("#colq").oninput=()=>{shown=60;draw()};$$("#colm").onclick=()=>{shown+=60;draw()};draw();
 }
@@ -188,6 +190,42 @@ async function takeGifts(){if(Date.now()-giftT<30000)return;giftT=Date.now();
  try{await window.xReady;const l=await rpc("jb_gifts_take",{p_u:me.u,p_p:me.p});if(!l.length)return;await learn(l.map(g=>g.song));let n=0;
   for(const g of l){const i=toIdx(g.song,g.rar);if(i!=null){RM(g.rar)[i]=1;n++}}
   if(n){save();render();toast("You received "+n+(n==1?" card":" cards"))}}catch(e){}}
+/* Trade-Anfragen: Karte aus fremder Collection anfragen */
+const chips=(box,list,cur,pick)=>{box.style.cssText="display:flex;gap:8px;overflow-x:auto;padding:10px 0";box.innerHTML="";for(const[v,t]of list){const b=document.createElement("button");b.textContent=t;b.style.cssText="flex:none;border:0;border-radius:99px;padding:8px 14px;font-weight:700;"+(v==cur?"background:#fff;color:#000":"background:#ffffff14;color:#fff");b.onclick=()=>pick(v);box.appendChild(b)}};
+function tPage(id,inner){document.getElementById(id)?.remove();const el=document.createElement("div");el.id=id;el.style.cssText="position:fixed;inset:0;z-index:30;overflow-y:auto;background:#150c26;color:#fff;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
+ el.innerHTML=`<div style="max-width:480px;margin:0 auto;padding:8px 16px 32px"><button class="qback" aria-label="Back">‹</button>${inner}</div>`;el.querySelector(".qback").onclick=()=>el.remove();document.body.appendChild(el);return el}
+const big=h=>`<div class="tbig" style="width:210px;margin:8px auto 24px">${h}</div>`;
+function cardView(c,n,name,html){const can=c.r=="e"||c.r=="x";
+ const el=tPage("cardpage",big(html(c))+(can?'<button class="btn" id="treq">Request for trade</button>':'<p style="text-align:center;color:var(--mu)">Only Epic and Exclusive cards can be traded.</p>'));
+ el.querySelectorAll(".card").forEach(x=>{x.classList.remove("mini");x.dataset.v="1"});
+ if(can)el.querySelector("#treq").onclick=()=>offerPage(c,n,name,el.querySelector(".tbig").innerHTML)}
+function offerPage(c,n,name,cardH){
+ const mine=["x","e"].flatMap(r=>Object.keys(RM(r)).filter(i=>RM(r)[i]&&A[i]).map(i=>({i:+i,r})));
+ const el=tPage("offerpage",`<h2 style="text-align:center;margin:4px 0 8px">Request from ${esc2(name)}</h2>${big(cardH)}<h3>Coins</h3><input id="tco" type="number" inputmode="numeric" min="0" placeholder="0" style="width:100%;box-sizing:border-box;font-size:22px;text-align:center"><p style="color:var(--mu);text-align:center">You have ${fmtN(S.coins)} coins</p><h3>Swap a card (optional)</h3><div id="tf"></div><div class="sc" id="tg"></div><div style="position:sticky;bottom:0;padding:12px 0;background:#150c26"><button class="btn" id="tsend" style="width:100%">Send request</button></div>`);
+ let fil="",sel=null,shown=30;const g=el.querySelector("#tg");
+ const draw=()=>{chips(el.querySelector("#tf"),[["","All"],["x","Exclusive"],["e","Epic"]],fil,v=>{fil=v;shown=30;draw()});const l=mine.filter(m=>!fil||m.r==fil);
+  g.innerHTML=l.slice(0,shown).map(m=>`<div style="border-radius:24px;outline:${sel&&sel.i==m.i&&sel.r==m.r?"4px solid #7dffa6":"none"}">${cardHtml(m.i,m.r,true)}</div>`).join("")||empty("No Epic or Exclusive cards.");
+  if(l.length>shown){const b=document.createElement("button");b.className="btn s";b.textContent="Show more";b.onclick=()=>{shown+=30;draw()};g.appendChild(b)}
+  l.slice(0,shown).forEach((m,k)=>g.children[k].onclick=()=>{sel=sel&&sel.i==m.i&&sel.r==m.r?null:m;draw()})};
+ draw();
+ el.querySelector("#tsend").onclick=async e=>{const coins=Math.floor(+el.querySelector("#tco").value||0),btn=e.target;
+  if(coins<0||coins>S.coins)return toast("Not enough coins");if(!coins&&!sel)return toast("Offer coins or a card");
+  btn.disabled=true;
+  try{if(sel)await tellSongs([{song:sel.i}]);await rpc("jb_trade",{p_u:me.u,p_p:me.p,p_act:"send",p_a:{to:n,song:sid(c.i),rar:c.r,coins,swap_song:sel?sid(sel.i):null,swap_rar:sel?sel.r:null}});
+   S.coins-=coins;save();render();el.remove();document.getElementById("cardpage")?.remove();toast("Request sent")}
+  catch(err){btn.disabled=false;toast(err.message||"Couldn't send")}}}
+/* Anfragen im Trade-Tab */
+let reqs=[],reqT=0;const reqBtn=document.createElement("button");
+reqBtn.style.cssText="position:fixed;right:16px;bottom:calc(100px + env(safe-area-inset-bottom,0px));z-index:4;border:0;border-radius:99px;padding:12px 18px;background:#fff;color:#000;font-weight:800;display:none";
+document.body.appendChild(reqBtn);
+const paintReq=()=>{const n=reqs.filter(r=>r.to.toLowerCase()==me.u.toLowerCase()).length;reqBtn.textContent="Requests"+(n?" ("+n+")":"");reqBtn.style.display=me&&tab=="m"?"block":"none"};
+async function loadReqs(force){if(!force&&Date.now()-reqT<15000)return paintReq();reqT=Date.now();
+ try{await window.xReady;const l=await rpc("jb_trade",{p_u:me.u,p_p:me.p,p_act:"list",p_a:{}});await learn(l.flatMap(r=>[r.song,r.swap_song]).filter(Boolean));
+  const inc=x=>x.filter(r=>r.to.toLowerCase()==me.u.toLowerCase());if(inc(l).some(r=>!reqs.some(q=>q.id==r.id)))toast("New trade request");reqs=l}catch(e){}paintReq()}
+reqBtn.onclick=()=>{const card=(song,rar,n)=>{const i=toIdx(song,rar);return i==null?"Unknown song":esc2(A[i][0])+" · "+(rar=="x"?"Exclusive 1/1":"Epic #"+n)};
+ const el=tPage("reqpage",`<h2 style="text-align:center">Trade requests</h2>${reqs.map(r=>{const inc=r.to.toLowerCase()==me.u.toLowerCase();return `<div style="background:#ffffff12;border-radius:16px;padding:12px;margin-bottom:10px"><b>${inc?disp(r.from)+" wants":"You asked "+disp(r.to)+" for"}</b><div>${card(r.song,r.rar,r.n)}</div><p style="color:var(--mu)">For: ${[r.coins?fmtN(r.coins)+" coins":"",r.swap_song?card(r.swap_song,r.swap_rar,r.swap_n):""].filter(Boolean).join(" + ")}</p>${inc?`<button class="btn" data-a="accept" data-id="${r.id}">Accept</button> <button class="btn s" data-a="decline" data-id="${r.id}">Decline</button>`:`<button class="btn s" data-a="cancel" data-id="${r.id}">Cancel</button>`}</div>`}).join("")||empty("No requests.")}`);
+ el.querySelectorAll("[data-a]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await rpc("jb_trade",{p_u:me.u,p_p:me.p,p_act:b.dataset.a,p_a:{id:+b.dataset.id}});toast(b.dataset.a=="accept"?"Trade done":"Removed");el.remove();await loadReqs(true);await sync()}catch(err){b.disabled=false;toast(err.message||"Didn't work")}})};
+const rq0=render;render=function(...a){const out=rq0.apply(this,a);paintReq();return out};
 async function profile(n){
  if(n==me.u)return;
  if(!(players||[]).some(x=>x.name==n))await loadPlayers(true);

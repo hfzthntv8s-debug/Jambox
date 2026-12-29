@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="color-scheme" content="dark"><style>#splash{position:fixed;inset:-60px;z-index:100001;background:#1c1c1e}</style>
-<meta name="app-version" content="58"><title>Jambox</title>
+<meta name="app-version" content="59"><title>Jambox</title>
 <meta name="claude:search" content="Jambox is a music card collecting game. Open genre boxes and collect artists as Base or Epic cards, merge songs in quests, and customize a profile with banner, bio and showcase. Dark design with green accents, similar to a music collecting app.">
 <meta name="theme-color" content="#150c26">
 <meta name="description" content="Jambox - a music card collecting game">
@@ -717,7 +717,7 @@ function aeOpen(){tab="ae";render();scrollTo(0,0)}
 function aePick(k){arK=k;arQ="";arEdit=true;tab="ar";render();scrollTo(0,0)}
 function aePage(){return `<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><button class="qback" onclick="tab='p';render()">‹</button><div class="qttl" style="margin:0">Artist badges</div></div>${[0,1,2,3,4].map(k=>{const n=(S.prof.as||[])[k],e=n?esc(n):"";return `<div class="qrow" style="display:flex;align-items:center;gap:12px;margin-bottom:10px;cursor:pointer" onclick="aePick(${k})"><div class="qav" ${n?`data-ar="${e}"`:""}>${n?esc(n[0]):"+"}</div><b style="flex:1;min-width:0">${n?e:"Empty slot"}</b>${n?`<button aria-label="Remove badge" onclick="event.stopPropagation();apSet(${k},null)" style="background:none;border:0;color:#ff4d4f;font-size:18px;padding:6px 10px">✕</button>`:""}</div>`}).join("")}<button class="btn s" onclick="apOpen=null;tab='ap';render();scrollTo(0,0)">My artists</button>`}
 /* 3 artist profile pictures next to the box */
-function apProf(k){const n=(S.prof.as||[])[k],g=n?apGlow(aSongs(n)):"",e=n?esc(n):"";return `<div class="qav" ${n?`data-ar="${e}" title="${e}"`:""} onclick="apSlot(${k})" style="flex:0 1 58px;width:auto;min-width:0;height:auto;aspect-ratio:1;font-size:22px;cursor:pointer;${n?"":"border:2px dashed #fff3;background:transparent;"}${g?`border:2px solid ${g};box-shadow:0 0 12px ${g}cc,0 0 24px ${g}66`:""}">${n?esc(n[0]):"+"}</div>`}
+function apProf(k){const n=(S.prof.as||[])[k],g=n?apGlow(aSongs(n)):"",e=n?esc(n):"";return `<div class="qav" ${n?`data-ar="${e}" title="${e}"`:""} onclick="artistPage(this.dataset.ar)" style="flex:0 1 58px;width:auto;min-width:0;height:auto;aspect-ratio:1;font-size:22px;cursor:pointer;${n?"":"border:2px dashed #fff3;background:transparent;"}${g?`border:2px solid ${g};box-shadow:0 0 12px ${g}cc,0 0 24px ${g}66`:""}">${n?esc(n[0]):"+"}</div>`}
 var arK=0,arEdit=false,arQ="";
 function apSlot(k){arK=k;arQ="";arEdit=false;tab="ar";render();scrollTo(0,0)}
 function apSet(k,n){const a=[0,1,2,3,4].map(j=>(S.prof.as||[])[j]||null);a[k]=n;S.prof.as=a;save();arEdit=false;tab="ae";render();scrollTo(0,0)}
@@ -1183,7 +1183,7 @@ if(!S.vclr){const m=RM("v");Object.keys(m).forEach(k=>delete m[k]);(S.pend||[]).
 <script>/* Level-Belohnung: neues Level x 1000 Coins (ab jetzt, nicht rueckwirkend) */
 if(S.lvPaid===undefined){S.lvPaid=lvl();save()}
 setInterval(()=>{const l=lvl();if(l<=S.lvPaid)return;let c=0;for(let n=S.lvPaid+1;n<=l;n++)c+=n*1000;S.lvPaid=l;S.coins+=c;save();render();toast("Level "+l+"! +"+fmtN(c)+" coins")},1500);</script>
-<script src="online.js?v=58"></script>
+<script src="online.js?v=59"></script>
 <script>
 /* ---- Update-Pop-up: bei jedem Update die Zahl in <meta name="app-version"> und bei ?v= erhöhen ---- */
 (()=>{const cur=+document.querySelector('meta[name="app-version"]').content;let busy=false;
